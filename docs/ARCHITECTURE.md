@@ -159,20 +159,31 @@ SQLite WAL mode for short overlapping reads and writes. The account database and
 the time databases are separate, so admin account operations never require
 opening a user's time data.
 
-Authentication is a two-stage flow. Password verification creates a short-lived,
-single-use pending-MFA record if TOTP is confirmed. A successful TOTP or recovery
-code consumes the record and issues the encrypted authentication cookie. The
-cookie contains a security stamp; password changes, MFA resets, role changes and
-disable operations rotate the stamp and invalidate existing sessions.
+Authentication starts with password verification. If TOTP is confirmed, it
+creates a short-lived, single-use pending-MFA record. A successful TOTP or
+recovery code consumes the record and issues the encrypted authentication cookie.
+The cookie contains a security stamp; password changes, MFA resets, role changes
+and disable operations rotate the stamp and invalidate existing sessions.
 
-TOTP is mandatory. Middleware keeps authenticated users inside the setup flow:
-temporary password change, TOTP enrollment, then recovery-code generation. The
-same middleware prevents a half-configured account from opening the timesheet.
+Optional passkeys are a second path. `PasskeyService` creates and verifies
+WebAuthn ceremonies, stores one or more credentials per account in
+`AuthDatabase`, and keeps the short-lived challenge in the in-memory distributed
+cache. Each credential records its RP ID, so a direct domain and an OneGate
+domain can have independent passkeys, or a shared parent RP ID can cover both.
+A verified assertion with user verification satisfies MFA and issues the cookie;
+`TIMEREPORT_PASSKEY_REQUIRE_TOTP=true` makes it create a pending TOTP step
+instead. An MFA reset deletes the account's passkeys.
+
+TOTP enrollment is mandatory. Middleware keeps authenticated users inside the
+setup flow: temporary password change, TOTP enrollment, then recovery-code
+generation. The same middleware prevents a half-configured account from opening
+the timesheet.
 
 The web app deliberately does not include Dropbox sync, update checks or desktop
-database import. It has no public JSON API; all state changes are Razor Page form
-posts protected by antiforgery tokens. The CSP blocks inline scripts, inline
-styles and third-party requests.
+database import. Apart from the small antiforgery-protected WebAuthn JSON
+endpoints used by the browser, all state changes are Razor Page form posts
+protected by antiforgery tokens. The CSP blocks inline scripts, inline styles and
+third-party requests.
 
 ### Demo mode
 

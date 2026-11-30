@@ -36,7 +36,29 @@
     </div>
 </form>
 
+@if (Model.PasskeysEnabled)
+{
+    <div class="auth-divider" aria-hidden="true"><span>@WebText.T("or")</span></div>
+    <button class="btn btn-block" type="button" id="passkey-login"
+            data-passkey-login data-return-url="@Model.ReturnUrl"
+            data-msg-waiting="@WebText.T("Waiting for your passkey…")"
+            data-msg-unsupported="@WebText.T("This browser does not support passkeys.")"
+            data-msg-cancelled="@WebText.T("The passkey prompt was cancelled or timed out.")"
+            data-msg-failed="@WebText.T("Passkey sign-in failed.")"
+            data-msg-invalid="@WebText.T("That passkey is already registered for this account.")"
+            data-msg-security="@WebText.T("The passkey domain does not match this address.")">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-key"></use></svg>
+        @WebText.T("Sign in with a passkey")
+    </button>
+    <p class="hint" id="passkey-login-status" role="status"></p>
+    <p class="hint">@WebText.T("A passkey is bound to the domain where it was created. Add one passkey for each domain you use.")</p>
+}
+
 <div class="auth-footer">
     <span>@AppInfo.Version · @WebText.T("build") @AppInfo.BuildNumber</span>
     <a asp-page="/About">@WebText.T("About TimeReport")</a>
 </div>
+
+@section Scripts {
+    <script src="~/js/passkeys.js" asp-append-version="true" defer></script>
+}

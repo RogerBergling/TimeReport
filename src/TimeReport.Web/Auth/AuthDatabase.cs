@@ -24,6 +24,9 @@ public sealed class AuthDatabaseException : Exception
 /// </summary>
 public sealed class AuthDatabase
 {
+    // Additive tables such as passkeys do not change the compatibility level:
+    // older builds ignore tables they do not know, so keeping version 1 allows a
+    // rollback to an image without passkey support.
     private const int SchemaVersion = 1;
 
     private const string UserSelect = """
@@ -36,6 +39,13 @@ public sealed class AuthDatabase
             (SELECT COUNT(*) FROM recovery_codes AS r
              WHERE r.user_id = u.id AND r.used_at IS NULL)
         FROM users AS u
+        """;
+
+    private const string PasskeySelect = """
+        SELECT
+            id, user_id, credential_id, public_key, rp_id, sign_count, transports,
+            aaguid, label, backup_eligible, backup_state, created_at, last_used_at
+        FROM passkeys
         """;
 
     private readonly string _path;
@@ -360,6 +370,14 @@ public sealed class AuthDatabase
                 pending.ExecuteNonQuery();
             }
 
+            using (var passkeys = connection.CreateCommand())
+            {
+                passkeys.Transaction = transaction;
+                passkeys.CommandText = "DELETE FROM passkeys WHERE user_id = $id";
+                passkeys.Parameters.AddWithValue("$id", userId);
+                passkeys.ExecuteNonQuery();
+            }
+
             transaction.Commit();
         }
         catch
@@ -535,6 +553,148 @@ public sealed class AuthDatabase
             """;
         command.Parameters.AddWithValue("$userId", userId);
         return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
+    public IReadOnlyList<PasskeyCredential> ListPasskeys(string userId)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = PasskeySelect + " WHERE user_id = $userId ORDER BY created_at DESC";
+        command.Parameters.AddWithValue("$userId", userId);
+        using var reader = command.ExecuteReader();
+        var passkeys = new List<PasskeyCredential>();
+        while (reader.Read())
+        {
+            passkeys.Add(ReadPasskey(reader));
+        }
+        return passkeys;
+    }
+
+    public IReadOnlyList<PasskeyCredential> ListPasskeys(string userId, string rpId)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = PasskeySelect +
+            " WHERE user_id = $userId AND rp_id = $rpId ORDER BY created_at DESC";
+        command.Parameters.AddWithValue("$userId", userId);
+        command.Parameters.AddWithValue("$rpId", rpId);
+        using var reader = command.ExecuteReader();
+        var passkeys = new List<PasskeyCredential>();
+        while (reader.Read())
+        {
+            passkeys.Add(ReadPasskey(reader));
+        }
+        return passkeys;
+    }
+
+    public PasskeyCredential? GetPasskeyByCredentialId(byte[] credentialId)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = PasskeySelect + " WHERE credential_id = $credentialId LIMIT 1";
+        command.Parameters.AddWithValue("$credentialId", credentialId);
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? ReadPasskey(reader) : null;
+    }
+
+    public int CountPasskeys(string userId)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM passkeys WHERE user_id = $userId";
+        command.Parameters.AddWithValue("$userId", userId);
+        return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
+    public void AddPasskey(PasskeyCredential passkey)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO passkeys (
+                user_id, credential_id, public_key, rp_id, sign_count, transports,
+                aaguid, label, backup_eligible, backup_state, created_at, last_used_at
+            ) VALUES (
+                $userId, $credentialId, $publicKey, $rpId, $signCount, $transports,
+                $aaguid, $label, $backupEligible, $backupState, $createdAt, $lastUsedAt
+            )
+            """;
+        command.Parameters.AddWithValue("$userId", passkey.UserId);
+        command.Parameters.AddWithValue("$credentialId", passkey.CredentialId);
+        command.Parameters.AddWithValue("$publicKey", passkey.PublicKey);
+        command.Parameters.AddWithValue("$rpId", passkey.RpId);
+        command.Parameters.AddWithValue("$signCount", (long)passkey.SignCount);
+        command.Parameters.AddWithValue("$transports", passkey.Transports);
+        command.Parameters.AddWithValue("$aaguid", passkey.AaGuid.ToString("D"));
+        command.Parameters.AddWithValue("$label", passkey.Label);
+        command.Parameters.AddWithValue("$backupEligible", passkey.IsBackupEligible ? 1 : 0);
+        command.Parameters.AddWithValue("$backupState", passkey.IsBackedUp ? 1 : 0);
+        command.Parameters.AddWithValue("$createdAt", FormatDate(passkey.CreatedAtUtc));
+        command.Parameters.AddWithValue(
+            "$lastUsedAt",
+            passkey.LastUsedAtUtc is null
+                ? DBNull.Value
+                : FormatDate(passkey.LastUsedAtUtc.Value));
+        try
+        {
+            command.ExecuteNonQuery();
+        }
+        catch (SqliteException exception) when (exception.SqliteErrorCode == 19)
+        {
+            throw new AuthDatabaseException(
+                "This passkey is already registered.",
+                exception);
+        }
+    }
+
+    public bool DeletePasskey(string userId, long passkeyId)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM passkeys WHERE id = $id AND user_id = $userId";
+        command.Parameters.AddWithValue("$id", passkeyId);
+        command.Parameters.AddWithValue("$userId", userId);
+        return command.ExecuteNonQuery() > 0;
+    }
+
+    public int DeletePasskeysForUser(string userId)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM passkeys WHERE user_id = $userId";
+        command.Parameters.AddWithValue("$userId", userId);
+        return command.ExecuteNonQuery();
+    }
+
+    public void UpdatePasskeyUsage(long passkeyId, uint signCount, DateTimeOffset lastUsedAtUtc)
+    {
+        ExecuteUpdate(
+            "UPDATE passkeys SET sign_count = $signCount, last_used_at = $now WHERE id = $id",
+            command =>
+            {
+                command.Parameters.AddWithValue("$signCount", (long)signCount);
+                command.Parameters.AddWithValue("$now", FormatDate(lastUsedAtUtc));
+                command.Parameters.AddWithValue("$id", passkeyId);
+            });
+    }
+
+    private static PasskeyCredential ReadPasskey(SqliteDataReader reader)
+    {
+        var aaguidText = reader.GetString(7);
+        return new PasskeyCredential(
+            reader.GetInt64(0),
+            reader.GetString(1),
+            (byte[])reader[2],
+            (byte[])reader[3],
+            reader.GetString(4),
+            (uint)reader.GetInt64(5),
+            reader.GetString(6),
+            Guid.TryParse(aaguidText, out var aaguid) ? aaguid : Guid.Empty,
+            reader.GetString(8),
+            reader.GetInt32(9) != 0,
+            reader.GetInt32(10) != 0,
+            ParseDate(reader.GetString(11)),
+            reader.IsDBNull(12) ? null : ParseDate(reader.GetString(12)));
     }
 
     public void CreatePendingMfa(string tokenHash, string userId, DateTimeOffset expiresAtUtc)
@@ -808,6 +968,24 @@ public sealed class AuthDatabase
         )
         """,
         "CREATE INDEX IF NOT EXISTS idx_auth_audit_at ON auth_audit(id DESC)",
+        """
+        CREATE TABLE IF NOT EXISTS passkeys (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            credential_id BLOB NOT NULL UNIQUE,
+            public_key BLOB NOT NULL,
+            rp_id TEXT NOT NULL,
+            sign_count INTEGER NOT NULL DEFAULT 0,
+            transports TEXT NOT NULL DEFAULT '',
+            aaguid TEXT NOT NULL DEFAULT '',
+            label TEXT NOT NULL,
+            backup_eligible INTEGER NOT NULL DEFAULT 0 CHECK (backup_eligible IN (0, 1)),
+            backup_state INTEGER NOT NULL DEFAULT 0 CHECK (backup_state IN (0, 1)),
+            created_at TEXT NOT NULL,
+            last_used_at TEXT
+        )
+        """,
+        "CREATE INDEX IF NOT EXISTS idx_passkeys_user ON passkeys(user_id, rp_id)",
     ];
 
     private static void InsertUser(SqliteConnection connection, SqliteTransaction transaction, AuthUser user)

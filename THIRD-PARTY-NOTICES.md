@@ -15,6 +15,11 @@ binaries and source packages.
 | [System.Security.Cryptography.ProtectedData](https://github.com/dotnet/runtime) | MIT |
 | [ASP.NET Core](https://github.com/dotnet/aspnetcore) (web build) | MIT |
 | [QRCoder](https://github.com/codebude/QRCoder) (web build) | MIT |
+| [Fido2](https://github.com/passwordless-lib/fido2-net-lib) (web build) | MIT |
+| [Fido2.Models](https://github.com/passwordless-lib/fido2-net-lib) (web build) | MIT |
+| [NSec.Cryptography](https://github.com/ektrah/nsec) (Fido2 dependency) | MIT |
+| [System.Formats.Cbor](https://github.com/dotnet/runtime) (Fido2 dependency) | MIT |
+| [Microsoft.IdentityModel.JsonWebTokens](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet) (Fido2 dependency) | MIT |
 | [System.Drawing.Common](https://github.com/dotnet/runtime) (QRCoder dependency) | MIT |
 | [SQLite](https://www.sqlite.org/) | Public domain |
 | [SkiaSharp](https://github.com/mono/SkiaSharp) | MIT |

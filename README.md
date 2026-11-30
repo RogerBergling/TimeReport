@@ -91,6 +91,7 @@ The web build is a server-rendered ASP.NET Core application in
 
 - admin-created accounts and an administrator role;
 - mandatory TOTP with QR enrollment and one-time recovery codes;
+- optional passkey sign-in with multiple WebAuthn credentials per account;
 - a private encrypted SQLCipher database per account;
 - password hashing, login throttling, CSRF protection, strict security headers,
   secure cookies and an encrypted audit log;
@@ -113,6 +114,12 @@ Open `https://your-domain/setup`. The first-run token is printed once in the
 container log unless you set `TIMEREPORT_SETUP_TOKEN`. The reverse proxy must
 terminate TLS and pass `X-Forwarded-Proto: https`. If it cannot send that header
 (for example OneGate), set `TIMEREPORT_EXTERNAL_SCHEME=https` instead.
+
+Optional passkey sign-in is enabled by listing every public origin in
+`TIMEREPORT_WEBAUTHN_ORIGINS`. With separate direct and OneGate domains, add one
+passkey per domain under **Account → Security → Manage passkeys**, or set a
+shared parent `TIMEREPORT_WEBAUTHN_RP_ID`. See
+[`docs/WEB.md`](docs/WEB.md#passkeys).
 
 The image is published to
 `ghcr.io/rogerbergling/timereport-web` for `linux/amd64` and `linux/arm64`.

@@ -50,6 +50,21 @@ public sealed record PendingMfa(
     DateTimeOffset ExpiresAtUtc,
     int Attempts);
 
+public sealed record PasskeyCredential(
+    long Id,
+    string UserId,
+    byte[] CredentialId,
+    byte[] PublicKey,
+    string RpId,
+    uint SignCount,
+    string Transports,
+    Guid AaGuid,
+    string Label,
+    bool IsBackupEligible,
+    bool IsBackedUp,
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset? LastUsedAtUtc);
+
 public sealed record RecoveryCode(
     long Id,
     string UserId,

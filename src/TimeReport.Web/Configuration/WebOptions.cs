@@ -24,6 +24,18 @@ public sealed class WebOptions
 
     public string? ExternalScheme { get; init; }
 
+    public IReadOnlyList<string> WebAuthnOrigins { get; init; } = [];
+
+    public string? WebAuthnRpId { get; init; }
+
+    public string WebAuthnRpName { get; init; } = "TimeReport";
+
+    public int PasskeyMaxPerUser { get; init; } = 20;
+
+    public bool PasskeyRequireTotp { get; init; }
+
+    public bool PasskeysEnabled => WebAuthnOrigins.Count > 0;
+
     public string TrustedProxies { get; init; } = "127.0.0.1/32,::1/128";
 
     public string AllowedHosts { get; init; } = "*";
@@ -61,6 +73,11 @@ public sealed class WebOptions
             SetupTokenFile = Get(configuration, "TIMEREPORT_SETUP_TOKEN_FILE"),
             CookieSecure = Bool(configuration, "TIMEREPORT_COOKIE_SECURE", true),
             ExternalScheme = ExternalSchemeValue(configuration, "TIMEREPORT_EXTERNAL_SCHEME"),
+            WebAuthnOrigins = WebAuthnOriginList(configuration, "TIMEREPORT_WEBAUTHN_ORIGINS"),
+            WebAuthnRpId = WebAuthnRpIdValue(configuration, "TIMEREPORT_WEBAUTHN_RP_ID"),
+            WebAuthnRpName = Get(configuration, "TIMEREPORT_WEBAUTHN_RP_NAME") ?? "TimeReport",
+            PasskeyMaxPerUser = Int(configuration, "TIMEREPORT_PASSKEY_MAX", 20, 1, 100),
+            PasskeyRequireTotp = Bool(configuration, "TIMEREPORT_PASSKEY_REQUIRE_TOTP", false),
             TrustedProxies = Get(configuration, "TIMEREPORT_TRUSTED_PROXIES")
                 ?? "127.0.0.1/32,::1/128",
             AllowedHosts = Get(configuration, "TIMEREPORT_ALLOWED_HOSTS") ?? "*",
@@ -114,6 +131,26 @@ public sealed class WebOptions
             throw new InvalidOperationException(
                 "TIMEREPORT_EXTERNAL_SCHEME=http cannot be combined with " +
                 "TIMEREPORT_COOKIE_SECURE=true. Secure cookies require HTTPS.");
+        }
+
+        if (options.WebAuthnRpName.Length > 100)
+        {
+            throw new InvalidOperationException(
+                "TIMEREPORT_WEBAUTHN_RP_NAME must be 100 characters or fewer.");
+        }
+
+        if (options.WebAuthnRpId is not null)
+        {
+            foreach (var origin in options.WebAuthnOrigins)
+            {
+                var host = new Uri(origin).Host;
+                if (!HostMatchesRpId(host, options.WebAuthnRpId))
+                {
+                    throw new InvalidOperationException(
+                        $"TIMEREPORT_WEBAUTHN_RP_ID '{options.WebAuthnRpId}' is not a " +
+                        $"parent domain of origin '{origin}'.");
+                }
+            }
         }
 
         return options;
@@ -191,6 +228,92 @@ public sealed class WebOptions
         throw new InvalidOperationException(
             $"{key} must be 'http' or 'https' when it is set.");
     }
+
+    private static List<string> WebAuthnOriginList(
+        IConfiguration configuration,
+        string key)
+    {
+        var raw = Get(configuration, key);
+        if (raw is null)
+        {
+            return [];
+        }
+
+        var origins = new List<string>();
+        foreach (var item in raw.Split(
+                     [',', ';'],
+                     StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!Uri.TryCreate(item, UriKind.Absolute, out var uri) ||
+                (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp) ||
+                !string.IsNullOrEmpty(uri.UserInfo) ||
+                uri.AbsolutePath is not ("/" or "") ||
+                !string.IsNullOrEmpty(uri.Query) ||
+                !string.IsNullOrEmpty(uri.Fragment))
+            {
+                throw new InvalidOperationException(
+                    $"{key} contains invalid origin '{item}'. Use an absolute origin " +
+                    "such as https://time.example.com.");
+            }
+
+            if (Uri.CheckHostName(uri.Host) is UriHostNameType.IPv4 or UriHostNameType.IPv6)
+            {
+                throw new InvalidOperationException(
+                    $"{key} must use a DNS hostname. Use localhost for local development.");
+            }
+
+            if (uri.Scheme == Uri.UriSchemeHttp && !IsLoopbackHost(uri.Host))
+            {
+                throw new InvalidOperationException(
+                    $"{key} must use https, except for localhost development origins.");
+            }
+
+            var normalized = uri.GetLeftPart(UriPartial.Authority);
+            if (!origins.Contains(normalized, StringComparer.OrdinalIgnoreCase))
+            {
+                origins.Add(normalized);
+            }
+        }
+
+        if (origins.Count > 20)
+        {
+            throw new InvalidOperationException(
+                $"{key} supports at most 20 origins.");
+        }
+
+        return origins;
+    }
+
+    private static string? WebAuthnRpIdValue(IConfiguration configuration, string key)
+    {
+        var value = Get(configuration, key);
+        if (value is null)
+        {
+            return null;
+        }
+
+        var rpId = value.Trim().TrimEnd('.').ToLowerInvariant();
+        if (rpId.Length == 0 ||
+            rpId.Contains("://", StringComparison.Ordinal) ||
+            rpId.Contains('/', StringComparison.Ordinal) ||
+            rpId.Contains(':', StringComparison.Ordinal) ||
+            (!rpId.Equals("localhost", StringComparison.Ordinal) &&
+             !rpId.Contains('.', StringComparison.Ordinal)) ||
+            Uri.CheckHostName(rpId) is UriHostNameType.Unknown or UriHostNameType.IPv4 or UriHostNameType.IPv6)
+        {
+            throw new InvalidOperationException(
+                $"{key} must be a bare DNS name such as example.com.");
+        }
+
+        return rpId;
+    }
+
+    private static bool IsLoopbackHost(string host) =>
+        host.Equals("localhost", StringComparison.OrdinalIgnoreCase);
+
+    private static bool HostMatchesRpId(string host, string rpId) =>
+        host.Equals(rpId, StringComparison.OrdinalIgnoreCase) ||
+        host.EndsWith("." + rpId, StringComparison.OrdinalIgnoreCase);
 
     private static int Int(
         IConfiguration configuration,

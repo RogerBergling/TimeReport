@@ -133,7 +133,7 @@
                                                 <input type="hidden" name="userId" value="@user.Id" />
                                                 <button class="btn btn-sm" type="submit">@WebText.T("Reset password")</button>
                                             </form>
-                                            <form method="post" asp-page-handler="ResetMfa" data-confirm="@WebText.T("Reset this user's MFA and recovery codes?")">
+                                            <form method="post" asp-page-handler="ResetMfa" data-confirm="@WebText.T("Reset this user's MFA, passkeys and recovery codes?")">
                                                 <input type="hidden" name="userId" value="@user.Id" />
                                                 <button class="btn btn-sm" type="submit">@WebText.T("Reset MFA")</button>
                                             </form>

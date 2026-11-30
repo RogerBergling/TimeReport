@@ -18,6 +18,8 @@ no public API, no telemetry, no CDN and no third-party browser request.
 - Excel `.xlsx` export with the same six sheets as the desktop application.
   Web exports are capped at a 10-year range to bound work and memory.
 - Mandatory TOTP with QR enrollment and single-use recovery codes.
+- Optional passkey (WebAuthn) sign-in with multiple credentials per account,
+  bound to each public domain.
 - Admin-created accounts. No self-registration.
 - Administrator role for account management and audit, without a direct timesheet
   view of other users. Administrators can perform audited credential resets, so
@@ -202,6 +204,53 @@ That requires HTTPS from the browser's point of view. If login redirects back to
 the sign-in page, check that the proxy sends `X-Forwarded-Proto: https` and that
 the proxy address is in `TIMEREPORT_TRUSTED_PROXIES`.
 
+## Passkeys
+
+Passkey sign-in uses WebAuthn and is optional. It is disabled until at least one
+origin is configured:
+
+```dotenv
+TIMEREPORT_WEBAUTHN_ORIGINS=https://time.example.com,https://time.og.example.com
+TIMEREPORT_WEBAUTHN_RP_ID=
+TIMEREPORT_WEBAUTHN_RP_NAME=TimeReport
+TIMEREPORT_PASSKEY_MAX=20
+TIMEREPORT_PASSKEY_REQUIRE_TOTP=false
+```
+
+- `TIMEREPORT_WEBAUTHN_ORIGINS` must list every public origin users sign in
+  from, including the scheme and any non-default port. For a direct domain and
+  an OneGate domain, list both.
+- With `TIMEREPORT_WEBAUTHN_RP_ID` empty, each origin hostname is its own RP ID.
+  A passkey created on the direct domain does not work through OneGate, and the
+  reverse is also true. Register one passkey on each domain from
+  **Account → Security → Manage passkeys**.
+- Set `TIMEREPORT_WEBAUTHN_RP_ID` to a shared parent domain such as
+  `example.com` to let one passkey work on every listed subdomain. This also
+  lets any other subdomain of that parent use the passkey, so use it only when
+  you control the whole parent domain.
+- Passkey sign-in requires user verification (biometric, device PIN or security
+  key touch). A successful passkey assertion therefore satisfies MFA and does
+  not ask for TOTP. Password sign-in still requires TOTP. Set
+  `TIMEREPORT_PASSKEY_REQUIRE_TOTP=true` to require both a passkey and TOTP.
+- Passkeys are stored in the encrypted authentication database. Only the public
+  key and credential metadata are stored; the private key stays on the device.
+- Up to `TIMEREPORT_PASSKEY_MAX` passkeys can be registered per account.
+- Adding or removing a passkey requires the current password. Every registration
+  and removal is written to the authentication audit log.
+- An administrator MFA reset, and `--reset-admin-mfa`, delete the account's
+  passkeys as well as its TOTP secret and recovery codes.
+- WebAuthn requires HTTPS. `http://localhost` is accepted for local
+  development only; use the hostname `localhost`, not `127.0.0.1`.
+- The reverse proxy must preserve the browser's public `Host` and `Origin`
+  headers. Passkeys fail if the proxy rewrites them to an internal name.
+- Open TimeReport in a top-level tab. Some browsers block WebAuthn in
+  cross-origin frames, which matters for portal-style proxies.
+- A server restart or a restart of the `timereport` container clears in-flight
+  passkey challenges. The user simply starts the sign-in again.
+
+The demo guest has fixed credentials and cannot register passkeys. Create
+another demo user to test the passkey flow.
+
 ## Public demo deployment
 
 The repository also publishes a disposable public demo image:
@@ -250,6 +299,11 @@ as production and set `TIMEREPORT_DEMO_ALLOWED_HOSTS` / the trusted proxy CIDR.
 | `TIMEREPORT_SETUP_TOKEN_FILE` | unset | File containing the setup token. |
 | `TIMEREPORT_COOKIE_SECURE` | `true` | Set to `false` only for local HTTP development. |
 | `TIMEREPORT_EXTERNAL_SCHEME` | unset | `http` or `https`. Set `https` when the TLS proxy cannot send `X-Forwarded-Proto`. |
+| `TIMEREPORT_WEBAUTHN_ORIGINS` | unset | Comma-separated passkey origins. Passkeys are disabled when unset. |
+| `TIMEREPORT_WEBAUTHN_RP_ID` | unset | Optional shared parent RP ID, for example `example.com`. |
+| `TIMEREPORT_WEBAUTHN_RP_NAME` | `TimeReport` | Name shown by the passkey prompt. |
+| `TIMEREPORT_PASSKEY_MAX` | `20` | Maximum passkeys per account, 1–100. |
+| `TIMEREPORT_PASSKEY_REQUIRE_TOTP` | `false` | Require TOTP after passkey sign-in. |
 | `TIMEREPORT_TRUSTED_PROXIES` | `127.0.0.1/32,::1/128` | Comma-separated proxy IPs/CIDRs. |
 | `TIMEREPORT_ALLOWED_HOSTS` | `*` | Accepted `Host` header values. Set your domain in production. |
 | `TIMEREPORT_SESSION_MINUTES` | `30` | Sliding idle session lifetime, 5–1440. |
@@ -317,8 +371,14 @@ between replicas is not supported.
   hash to reduce timing differences.
 - **TOTP:** RFC 6238, SHA-1, 6 digits, 30-second period, one step of clock skew.
   The last accepted step is stored so a code cannot be replayed. TOTP is
-  mandatory before the application opens. Enrollment requires the current
-  password, not just an authenticated session.
+  mandatory before the application opens for password sign-in. Enrollment
+  requires the current password, not just an authenticated session.
+- **Passkeys:** optional WebAuthn credentials with origin and RP ID validation,
+  a five-minute server-side challenge, required user verification and
+  per-credential signature counters. The private key never leaves the
+  authenticator. Passkey sign-in satisfies MFA; set
+  `TIMEREPORT_PASSKEY_REQUIRE_TOTP=true` to require TOTP as well. Registration
+  and removal require the current password, and an MFA reset removes passkeys.
 - **Recovery codes:** ten single-use codes per enrollment, shown once, stored as
   HMAC-SHA256 keyed hashes. They are required before application access.
 - **Sessions:** encrypted authentication cookie, `HttpOnly`, `SameSite=Strict`,
@@ -330,7 +390,7 @@ between replicas is not supported.
   third-party requests), `X-Content-Type-Options`, `X-Frame-Options`,
   `Referrer-Policy`, `Permissions-Policy`, COOP/CORP and HSTS on HTTPS.
 - **Rate limiting:** in-memory per-IP and per-user sliding windows for password,
-  MFA, recovery-code, re-authentication and setup attempts.
+  MFA, recovery-code, passkey, re-authentication and setup attempts.
 - **Audit:** login, MFA, recovery, setup, password, account and role changes are
   written to the encrypted auth database. Passwords, TOTP codes, recovery codes
   and secrets are never logged.
@@ -451,6 +511,15 @@ docker run --rm -p 127.0.0.1:8080:8080 \
   trusted, `X-Forwarded-Proto` is missing, `TIMEREPORT_EXTERNAL_SCHEME` is not
   set, or `TIMEREPORT_COOKIE_SECURE` is true while you are testing over plain
   HTTP.
+- **No passkey is registered for this account on this domain.** A passkey is
+  bound to the hostname where it was created. Add one on the other domain, or
+  configure a shared parent `TIMEREPORT_WEBAUTHN_RP_ID`.
+- **The passkey prompt does not appear.** Check that the current origin,
+  including scheme and port, is listed in `TIMEREPORT_WEBAUTHN_ORIGINS`, that
+  the page is HTTPS (or `localhost`), and that the browser or device supports
+  passkeys.
+- **Passkey sign-in still asks for TOTP.** `TIMEREPORT_PASSKEY_REQUIRE_TOTP` is
+  set to `true`. Set it to `false` for passwordless passkey sign-in.
 - **`The authentication database could not be opened`.** The master key does not
   match the existing `/data/auth.db`. Restore the original master key; do not
   delete the database to "fix" it.

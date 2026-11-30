@@ -13,5 +13,8 @@ public static class WebCookieNames
     public static string Antiforgery(WebOptions options) =>
         options.CookieSecure ? "__Host-timereport.csrf" : "timereport.csrf";
 
+    public static string Passkey(WebOptions options) =>
+        options.CookieSecure ? "__Host-timereport.pk" : "timereport.pk";
+
     public static string Theme() => "timereport.theme";
 }

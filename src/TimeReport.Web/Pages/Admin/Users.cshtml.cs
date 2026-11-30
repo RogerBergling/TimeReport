@@ -114,7 +114,7 @@ public sealed partial class UsersModel : AppPageModel
         try
         {
             _auth.ResetTotp(CurrentUser, target, ClientIp);
-            SetStatus(WebText.T("MFA reset for {0}. They must enroll again after signing in.", target.Username));
+            SetStatus(WebText.T("MFA and passkeys reset for {0}. They must enroll again after signing in.", target.Username));
         }
         catch (AuthException exception)
         {

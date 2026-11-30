@@ -1,0 +1,179 @@
+@page
+@model TimeReport.Web.Pages.Account.PasskeysModel
+@{
+    ViewData["Title"] = WebText.T("Passkeys");
+    ViewData["Active"] = "account";
+}
+
+<div class="page-head">
+    <div>
+        <p class="eyebrow">@WebText.T("Account security")</p>
+        <h1>@WebText.T("Passkeys")</h1>
+        <p class="page-sub">@WebText.T("Sign in without a password using Windows Hello, Touch ID, Face ID, a phone or a security key.")</p>
+    </div>
+    <a class="btn btn-ghost" asp-page="/Account/Security">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-shield"></use></svg>
+        @WebText.T("Security overview")
+    </a>
+</div>
+
+@if (Model.IsDemoGuest)
+{
+    <div class="callout warn">
+        <strong>@WebText.T("Demo guest.")</strong>
+        @WebText.T("The guest has fixed credentials. Create another user to test passkeys.")
+    </div>
+}
+
+<div class="cards">
+    <div class="stat-card">
+        <span class="stat-label">@WebText.T("Passkeys")</span>
+        <span class="stat-value @(Model.Passkeys.Count > 0 ? "ok" : "violet")">@Model.Passkeys.Count</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-label">@WebText.T("Current domain")</span>
+        <span class="stat-value">@Model.CurrentDomain</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-label">@WebText.T("Maximum")</span>
+        <span class="stat-value">@Model.MaximumPasskeys</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-label">@WebText.T("TOTP")</span>
+        <span class="stat-value ok">@WebText.T(Model.CurrentUser.TotpConfirmed ? "Enabled" : "Setup required")</span>
+    </div>
+</div>
+
+@if (!Model.Enabled)
+{
+    <div class="callout warn">
+        <strong>@WebText.T("Passkeys are not configured.")</strong>
+        @WebText.T("Set TIMEREPORT_WEBAUTHN_ORIGINS on the server to enable passkey sign-in.")
+    </div>
+}
+else if (!Model.CurrentOriginAllowed)
+{
+    <div class="callout warn">
+        <strong>@WebText.T("This address is not allowed for passkey sign-in.")</strong>
+        @WebText.T("Add this exact origin to TIMEREPORT_WEBAUTHN_ORIGINS on the server.")
+    </div>
+}
+else if (!Model.IsDemoGuest)
+{
+    <div class="split">
+        <section class="panel">
+            <div class="panel-head">
+                <div>
+                    <h2>@WebText.T("Add a passkey")</h2>
+                    <p>
+                        @WebText.T("You are on {0}. A passkey is bound to this domain, so add one passkey on each domain you use.", Model.CurrentDomain)
+                    </p>
+                </div>
+            </div>
+            <div class="panel-body">
+                <form method="post" data-passkey-register novalidate
+                      data-msg-waiting="@WebText.T("Waiting for your passkey…")"
+                      data-msg-unsupported="@WebText.T("This browser does not support passkeys.")"
+                      data-msg-cancelled="@WebText.T("The passkey prompt was cancelled or timed out.")"
+                      data-msg-failed="@WebText.T("Passkey sign-in failed.")"
+                      data-msg-invalid="@WebText.T("That passkey is already registered for this account.")"
+                      data-msg-security="@WebText.T("The passkey domain does not match this address.")">
+                    <div class="field">
+                        <label for="PasskeyLabel">@WebText.T("Name")</label>
+                        <input id="PasskeyLabel" name="Label" maxlength="60"
+                               placeholder="@WebText.T("e.g. Laptop Windows Hello")" />
+                        <p class="hint">@WebText.T("Give the passkey a name you recognize later.")</p>
+                    </div>
+                    <div class="field">
+                        <label for="PasskeyPassword">@WebText.T("Current password")</label>
+                        <div class="inline-fields">
+                            <div class="field grow">
+                                <input id="PasskeyPassword" name="CurrentPassword" type="password"
+                                       autocomplete="current-password" required />
+                            </div>
+                            <button class="btn btn-sm" type="button" data-toggle-password="PasskeyPassword"
+                                    aria-pressed="false" aria-label="@WebText.T("Show password")">@WebText.T("Show")</button>
+                        </div>
+                        <p class="hint">@WebText.T("Re-authentication is required to add a passkey.")</p>
+                    </div>
+                    <p class="hint" id="passkey-register-status" role="status"></p>
+                    <div class="field-actions">
+                        <span class="hint">@WebText.T("The private key stays on your device. Only the public key is stored.")</span>
+                        <button class="btn btn-primary" type="submit">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-key"></use></svg>
+                            @WebText.T("Add passkey")
+                        </button>
+                    </div>
+                </form>
+                <noscript>
+                    <p class="hint">@WebText.T("JavaScript is required to add a passkey.")</p>
+                </noscript>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <div>
+                    <h2>@WebText.T("Your passkeys")</h2>
+                    <p>@WebText.T("Each passkey works only on the domain where it was created.")</p>
+                </div>
+            </div>
+            <div class="panel-body tight">
+                @if (Model.Passkeys.Count == 0)
+                {
+                    <p class="muted">@WebText.T("No passkeys yet. Add one on this domain and repeat on your other domain.")</p>
+                }
+                else
+                {
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>@WebText.T("Name")</th>
+                                    <th>@WebText.T("Domain")</th>
+                                    <th>@WebText.T("Created")</th>
+                                    <th>@WebText.T("Last used")</th>
+                                    <th><span class="sr-only">@WebText.T("Actions")</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var passkey in Model.Passkeys)
+                                {
+                                    <tr>
+                                        <td>@passkey.Label</td>
+                                        <td class="mono">@passkey.RpId</td>
+                                        <td class="mono">@passkey.CreatedAtUtc.ToString("yyyy-MM-dd")</td>
+                                        <td class="mono">
+                                            @(passkey.LastUsedAtUtc is null
+                                                ? WebText.T("Never")
+                                                : passkey.LastUsedAtUtc.Value.ToString("yyyy-MM-dd HH:mm"))
+                                        </td>
+                                        <td>
+                                            <details class="row-details">
+                                                <summary class="btn btn-sm">@WebText.T("Remove")</summary>
+                                                <form method="post" asp-page-handler="Delete" class="stack-sm mt-1"
+                                                      data-confirm="@WebText.T("Remove this passkey?")">
+                                                    <input type="hidden" name="id" value="@passkey.Id" />
+                                                    <div class="field">
+                                                        <label for="delete-password-@passkey.Id">@WebText.T("Current password")</label>
+                                                        <input id="delete-password-@passkey.Id" name="currentPassword"
+                                                               type="password" autocomplete="current-password" required />
+                                                    </div>
+                                                    <button class="btn btn-sm" type="submit">@WebText.T("Confirm removal")</button>
+                                                </form>
+                                            </details>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </section>
+    </div>
+}
+
+@section Scripts {
+    <script src="~/js/passkeys.js" asp-append-version="true" defer></script>
+}

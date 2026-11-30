@@ -14,13 +14,21 @@ public sealed class LoginModel : AppPageModel
     private readonly AuthService _auth;
     private readonly AuthCookieService _cookies;
     private readonly SetupTokenService _setup;
+    private readonly PasskeyService _passkeys;
 
-    public LoginModel(AuthService auth, AuthCookieService cookies, SetupTokenService setup)
+    public LoginModel(
+        AuthService auth,
+        AuthCookieService cookies,
+        SetupTokenService setup,
+        PasskeyService passkeys)
     {
         _auth = auth;
         _cookies = cookies;
         _setup = setup;
+        _passkeys = passkeys;
     }
+
+    public bool PasskeysEnabled => _passkeys.IsCurrentOriginAllowed(HttpContext);
 
     [BindProperty]
     public string? Username { get; set; }

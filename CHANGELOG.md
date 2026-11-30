@@ -27,6 +27,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   seeded fake timesheet data, guest administrator access, protected demo
   credentials and a two-hour tmpfs restart/reset cycle.
 - Separate GHCR production and demo images built from the same commit.
+- Optional WebAuthn passkey sign-in with multiple credentials per account,
+  per-domain RP IDs, a shared-parent RP ID option, and a management page under
+  Account Security.
 
 ### Fixed
 

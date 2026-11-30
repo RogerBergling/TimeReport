@@ -20,6 +20,12 @@ services:
       # Set to https when the proxy cannot send X-Forwarded-Proto (for example
       # OneGate). Leave empty to use the forwarded header.
       TIMEREPORT_EXTERNAL_SCHEME: "${TIMEREPORT_EXTERNAL_SCHEME:-}"
+      # Passkey origins must include every public hostname users sign in from.
+      TIMEREPORT_WEBAUTHN_ORIGINS: "${TIMEREPORT_WEBAUTHN_ORIGINS:-}"
+      TIMEREPORT_WEBAUTHN_RP_ID: "${TIMEREPORT_WEBAUTHN_RP_ID:-}"
+      TIMEREPORT_WEBAUTHN_RP_NAME: "${TIMEREPORT_WEBAUTHN_RP_NAME:-TimeReport}"
+      TIMEREPORT_PASSKEY_MAX: "${TIMEREPORT_PASSKEY_MAX:-20}"
+      TIMEREPORT_PASSKEY_REQUIRE_TOTP: "${TIMEREPORT_PASSKEY_REQUIRE_TOTP:-false}"
       # Set this to your public hostname instead of * when possible.
       TIMEREPORT_ALLOWED_HOSTS: "${TIMEREPORT_ALLOWED_HOSTS:-*}"
       TIMEREPORT_SESSION_MINUTES: "${TIMEREPORT_SESSION_MINUTES:-30}"

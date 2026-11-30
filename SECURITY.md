@@ -40,8 +40,13 @@ proxy addresses. If the proxy cannot send `X-Forwarded-Proto`, set
   support or recovery. A host operator with the volume and master key can decrypt
   the files.
 - Passwords use PBKDF2-HMAC-SHA256 with 210,000 iterations and a per-user salt.
-  TOTP is mandatory for every account, uses a 30-second step with replay
+  TOTP is mandatory for password sign-in, uses a 30-second step with replay
   protection, and requires single-use recovery codes before application access.
+- Optional passkeys use WebAuthn with origin and RP ID validation, a short-lived
+  server-side challenge, required user verification and signature-counter
+  checks. Passkey sign-in satisfies MFA; set
+  `TIMEREPORT_PASSKEY_REQUIRE_TOTP=true` to require TOTP as well. MFA reset
+  removes passkeys.
 - Authentication cookies are encrypted, `HttpOnly`, `SameSite=Strict`,
   `Secure` in production and use the `__Host-` prefix. Data Protection keys are
   kept only in the container temporary filesystem, so a restart signs everyone

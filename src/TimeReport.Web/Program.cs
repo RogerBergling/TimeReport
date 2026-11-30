@@ -34,6 +34,11 @@ if (args.Contains("--help", StringComparer.Ordinal) ||
           TIMEREPORT_COOKIE_SECURE        true/false (default true).
           TIMEREPORT_EXTERNAL_SCHEME      http/https; use https when the TLS proxy
                                           cannot send X-Forwarded-Proto.
+          TIMEREPORT_WEBAUTHN_ORIGINS     Comma-separated passkey origins.
+          TIMEREPORT_WEBAUTHN_RP_ID       Optional shared passkey RP ID.
+          TIMEREPORT_WEBAUTHN_RP_NAME     Passkey prompt name (default TimeReport).
+          TIMEREPORT_PASSKEY_MAX          Max passkeys per account (default 20).
+          TIMEREPORT_PASSKEY_REQUIRE_TOTP Require TOTP after passkey (default false).
           TIMEREPORT_TRUSTED_PROXIES      Comma-separated proxy IPs/CIDRs.
           TIMEREPORT_ALLOWED_HOSTS        Allowed Host header values.
           TIMEREPORT_SESSION_MINUTES      Idle session lifetime (default 30).
@@ -84,7 +89,7 @@ if (resetIndex >= 0)
         cliDatabase.ResetTotp(user.Id, stamp);
         cliDatabase.Audit("cli", "admin.mfa_reset", user.Username, null);
         Console.WriteLine(
-            $"MFA reset for {user.Username}. Existing sessions are revoked. " +
+            $"MFA reset for {user.Username}. Existing sessions and passkeys are revoked. " +
             "The user must sign in with their password and enroll a new authenticator.");
         return;
     }
@@ -134,7 +139,9 @@ builder.Services.AddSingleton<SetupTokenService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AuthCookieService>();
 builder.Services.AddScoped<AuthCookieEvents>();
+builder.Services.AddScoped<PasskeyService>();
 builder.Services.AddScoped<UserDataStore>();
+builder.Services.AddDistributedMemoryCache();
 builder.Services.AddHttpContextAccessor();
 
 builder.Configuration["AllowedHosts"] = options.AllowedHosts;
@@ -261,6 +268,7 @@ app.UseMiddleware<TotpGateMiddleware>();
 app.UseAuthorization();
 
 app.MapRazorPages();
+app.MapPasskeyEndpoints();
 
 app.MapGet(
         "/healthz",

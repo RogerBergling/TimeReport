@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using TimeReport.Services;
@@ -310,6 +311,17 @@ public sealed partial class AuthService
         user.UpdatedAtUtc = _timeProvider.GetUtcNow();
         Audit(user.Username, "password.changed", null, null);
         return user;
+    }
+
+    public void DeletePasskey(AuthUser user, long passkeyId, string? ipAddress)
+    {
+        EnsureNotDemoGuest(user);
+        if (!_database.DeletePasskey(user.Id, passkeyId))
+        {
+            throw new AuthException(WebText.T("The passkey no longer exists."));
+        }
+
+        Audit(user.Username, "passkey.deleted", passkeyId.ToString(CultureInfo.InvariantCulture), ipAddress);
     }
 
     public bool VerifyCurrentPassword(

@@ -59,7 +59,7 @@ public static class WebText
 
         // Auth layout
         ["per-user encrypted databases"] = "krypterade databaser per användare",
-        ["TOTP required for every account"] = "TOTP krävs för varje konto",
+        ["TOTP or passkey required for every account"] = "TOTP eller passkey krävs för varje konto",
         ["recovery codes, hashed and single-use"] = "återställningskoder, hashade och engångskoder",
         ["no telemetry, no analytics"] = "ingen telemetri, ingen analys",
         ["no third-party browser requests"] = "inga tredjepartsförfrågningar från webbläsaren",
@@ -280,7 +280,8 @@ public static class WebText
         ["Type {0} to delete"] = "Ange {0} för att ta bort",
         ["Delete this user and their private database?"] = "Ta bort användaren och deras privata databas?",
         ["Reset this user's password?"] = "Återställ användarens lösenord?",
-        ["Reset this user's MFA and recovery codes?"] = "Återställ användarens MFA och återställningskoder?",
+        ["Reset this user's MFA, passkeys and recovery codes?"] =
+            "Återställ användarens MFA, passkeys och återställningskoder?",
         ["Remove administrator role?"] = "Ta bort administratörsrollen?",
         ["Grant administrator role?"] = "Ge administratörsrollen?",
         ["Enable this account?"] = "Aktivera det här kontot?",
@@ -393,7 +394,8 @@ public static class WebText
             "Använd {0} på inloggningssidan. Skapa en annan användare för att testa inloggningsändringar och nya återställningskoder.",
 
         // Security
-        ["Your sign-in, MFA and recovery settings."] = "Dina inställningar för inloggning, MFA och återställning.",
+        ["Your sign-in, passkey, MFA and recovery settings."] =
+            "Dina inställningar för inloggning, passkey, MFA och återställning.",
         ["Account protection"] = "Kontoskydd",
         ["All changes require your current password."] = "Alla ändringar kräver ditt nuvarande lösenord.",
         ["Manage recovery codes"] = "Hantera återställningskoder",
@@ -465,6 +467,8 @@ public static class WebText
             "Lösenord hashas med PBKDF2-HMAC-SHA256 och ett unikt salt per användare.",
         ["TOTP is mandatory for every account, with one-time recovery codes."] =
             "TOTP är obligatoriskt för varje konto, med engångskoder för återställning.",
+        ["Optional passkeys provide passwordless sign-in with one credential per domain."] =
+            "Valfria passkeys ger lösenordsfri inloggning med en uppgift per domän.",
         ["Every user database is encrypted with SQLCipher using a key derived from the deployment master key."] =
             "Varje användardatabas krypteras med SQLCipher och en nyckel som härleds från driftsättningens huvudnyckel.",
         ["Cookies are HttpOnly, SameSite=Strict and Secure in production."] =
@@ -517,8 +521,8 @@ public static class WebText
         ["The user no longer exists."] = "Användaren finns inte längre.",
         ["Type the username exactly to confirm deletion."] =
             "Ange användarnamnet exakt för att bekräfta borttagningen.",
-        ["MFA reset for {0}. They must enroll again after signing in."] =
-            "MFA återställd för {0}. De måste aktivera igen efter inloggning.",
+        ["MFA and passkeys reset for {0}. They must enroll again after signing in."] =
+            "MFA och passkeys återställda för {0}. De måste aktivera igen efter inloggning.",
         ["{0} disabled."] = "{0} inaktiverades.",
         ["{0} enabled."] = "{0} aktiverades.",
         ["{0} is now an administrator."] = "{0} är nu administratör.",
@@ -572,7 +576,87 @@ public static class WebText
         ["Account security"] = "Kontosäkerhet",
         ["TOTP"] = "TOTP",
         ["Setup required"] = "Konfiguration krävs",
-        ["QR code for TimeReport authenticator setup"] = "QR-kod för TimeReport-autentisering"
+        ["QR code for TimeReport authenticator setup"] = "QR-kod för TimeReport-autentisering",
+
+        // Passkeys
+        ["Passkeys"] = "Passkeys",
+        ["Passkey"] = "Passkey",
+        ["or"] = "eller",
+        ["Sign in with a passkey"] = "Logga in med en passkey",
+        ["A passkey is bound to the domain where it was created. Add one passkey for each domain you use."] =
+            "En passkey är bunden till domänen där den skapades. Lägg till en passkey för varje domän du använder.",
+        ["Sign in without a password using Windows Hello, Touch ID, Face ID, a phone or a security key."] =
+            "Logga in utan lösenord med Windows Hello, Touch ID, Face ID, en telefon eller en säkerhetsnyckel.",
+        ["Manage passkeys"] = "Hantera passkeys",
+        ["Add a passkey"] = "Lägg till en passkey",
+        ["Add passkey"] = "Lägg till passkey",
+        ["Your passkeys"] = "Dina passkeys",
+        ["Current domain"] = "Aktuell domän",
+        ["Maximum"] = "Maximalt",
+        ["Name"] = "Namn",
+        ["Domain"] = "Domän",
+        ["Last used"] = "Senast använd",
+        ["Never"] = "Aldrig",
+        ["Remove"] = "Ta bort",
+        ["Confirm removal"] = "Bekräfta borttagning",
+        ["Remove this passkey?"] = "Ta bort den här passkeyn?",
+        ["No passkeys yet. Add one on this domain and repeat on your other domain."] =
+            "Inga passkeys ännu. Lägg till en på den här domänen och upprepa på din andra domän.",
+        ["Each passkey works only on the domain where it was created."] =
+            "Varje passkey fungerar bara på domänen där den skapades.",
+        ["You are on {0}. A passkey is bound to this domain, so add one passkey on each domain you use."] =
+            "Du är på {0}. En passkey är bunden till den här domänen, så lägg till en passkey på varje domän du använder.",
+        ["Give the passkey a name you recognize later."] = "Ge passkeyn ett namn du känner igen senare.",
+        ["e.g. Laptop Windows Hello"] = "t.ex. Bärbar dator Windows Hello",
+        ["Re-authentication is required to add a passkey."] = "Förnyad inloggning krävs för att lägga till en passkey.",
+        ["The private key stays on your device. Only the public key is stored."] =
+            "Den privata nyckeln stannar på din enhet. Endast den offentliga nyckeln lagras.",
+        ["Passkeys are optional. Add one passkey on each domain where you sign in."] =
+            "Passkeys är valfria. Lägg till en passkey på varje domän där du loggar in.",
+        ["Passkeys are not configured."] = "Passkeys är inte konfigurerade.",
+        ["Set TIMEREPORT_WEBAUTHN_ORIGINS on the server to enable passkey sign-in."] =
+            "Ange TIMEREPORT_WEBAUTHN_ORIGINS på servern för att aktivera inloggning med passkey.",
+        ["JavaScript is required to add a passkey."] = "JavaScript krävs för att lägga till en passkey.",
+        ["This browser does not support passkeys."] = "Den här webbläsaren stöder inte passkeys.",
+        ["Waiting for your passkey…"] = "Väntar på din passkey…",
+        ["The passkey prompt was cancelled or timed out."] = "Passkey-frågan avbröts eller tog för lång tid.",
+        ["Passkey sign-in failed."] = "Inloggning med passkey misslyckades.",
+        ["Passkey sign-in failed. Try again."] = "Inloggning med passkey misslyckades. Försök igen.",
+        ["That passkey is already registered for this account."] =
+            "Den passkeyn är redan registrerad för det här kontot.",
+        ["The passkey domain does not match this address."] = "Passkey-domänen matchar inte den här adressen.",
+        ["The request could not be verified."] = "Begäran kunde inte verifieras.",
+        ["Too many passkey attempts. Wait a few minutes and try again."] =
+            "För många passkey-försök. Vänta några minuter och försök igen.",
+        ["No passkey is registered for this account on this domain."] =
+            "Ingen passkey är registrerad för det här kontot på den här domänen.",
+        ["The passkey setup expired. Start again."] = "Passkey-konfigurationen gick ut. Börja om.",
+        ["The passkey belongs to a different account."] = "Passkeyn tillhör ett annat konto.",
+        ["The passkey could not be verified. Try again."] = "Passkeyn kunde inte verifieras. Försök igen.",
+        ["The passkey is already registered or could not be saved."] =
+            "Passkeyn är redan registrerad eller kunde inte sparas.",
+        ["The sign-in attempt expired. Try again."] = "Inloggningsförsöket gick ut. Försök igen.",
+        ["The passkey response was invalid."] = "Passkey-svaret var ogiltigt.",
+        ["The passkey is not registered."] = "Passkeyn är inte registrerad.",
+        ["The passkey is registered for a different domain."] = "Passkeyn är registrerad för en annan domän.",
+        ["The passkey was removed."] = "Passkeyn togs bort.",
+        ["The passkey no longer exists."] = "Passkeyn finns inte längre.",
+        ["This address is not allowed for passkey sign-in."] =
+            "Den här adressen är inte tillåten för inloggning med passkey.",
+        ["Add this exact origin to TIMEREPORT_WEBAUTHN_ORIGINS on the server."] =
+            "Lägg till den här exakta ursprungsadressen i TIMEREPORT_WEBAUTHN_ORIGINS på servern.",
+        ["This address is not valid for the configured passkey domain."] =
+            "Den här adressen är inte giltig för den konfigurerade passkey-domänen.",
+        ["Passkey names must be 60 characters or fewer."] = "Passkey-namn får vara högst 60 tecken.",
+        ["This account already has the maximum number of passkeys."] =
+            "Det här kontot har redan maximalt antal passkeys.",
+        ["The demo guest has fixed credentials."] = "Demo-gästen har fasta inloggningsuppgifter.",
+        ["The guest has fixed credentials. Create another user to test passkeys."] =
+            "Gästen har fasta inloggningsuppgifter. Skapa en annan användare för att testa passkeys.",
+        ["This account is disabled."] = "Det här kontot är inaktiverat.",
+        ["The account no longer exists."] = "Kontot finns inte längre.",
+        ["The passkey could not be saved."] = "Passkeyn kunde inte sparas.",
+        ["The passkey could not be updated. Try again."] = "Passkeyn kunde inte uppdateras. Försök igen."
     };
 
     public static string T(string english) =>

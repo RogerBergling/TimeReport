@@ -1,6 +1,8 @@
 using System.Net;
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using TimeReport.Web.Demo;
 
 namespace TimeReport.Web.Tests;
@@ -45,6 +47,119 @@ public sealed partial class WebFlowTests
         Assert.Contains(
             "__RequestVerificationToken",
             await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task PasskeysCanBeConfiguredListedAndUsedForLoginOptions()
+    {
+        using var factory = new TestWebApplicationFactory(
+            environmentOverrides: new Dictionary<string, string>
+            {
+                ["TIMEREPORT_WEBAUTHN_ORIGINS"] = "http://localhost",
+            });
+        using var client = factory.CreateClientWithoutRedirects();
+        await CompleteSetupAsync(client);
+
+        var passkeysPage = await client.GetStringAsync("/account/passkeys");
+        Assert.Contains("Add a passkey", passkeysPage);
+        Assert.Contains("localhost", passkeysPage);
+
+        var registrationResponse = await PostJsonAsync(
+            client,
+            "/account/passkeys/options",
+            TestHtml.AntiforgeryToken(passkeysPage),
+            """{"label":"Test key","currentPassword":"correct-horse-battery-staple"}""");
+        Assert.Equal(HttpStatusCode.OK, registrationResponse.StatusCode);
+        var registrationJson = await registrationResponse.Content.ReadAsStringAsync();
+        Assert.Contains("\"challenge\"", registrationJson);
+        Assert.Contains("\"rp\"", registrationJson);
+
+        var bogusCompletion = await PostJsonAsync(
+            client,
+            "/account/passkeys/complete",
+            TestHtml.AntiforgeryToken(passkeysPage),
+            """
+            {
+              "id": "AQIDBA",
+              "rawId": "AQIDBA",
+              "type": "public-key",
+              "response": {
+                "clientDataJSON": "AQID",
+                "attestationObject": "AQID",
+                "transports": []
+              }
+            }
+            """);
+        Assert.Equal(HttpStatusCode.BadRequest, bogusCompletion.StatusCode);
+        var bogusError = await bogusCompletion.Content.ReadAsStringAsync();
+        Assert.Contains("could not be verified", bogusError, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("expired", bogusError, StringComparison.OrdinalIgnoreCase);
+
+        var database = factory.Services.GetRequiredService<TimeReport.Web.Auth.AuthDatabase>();
+        var user = database.GetUserByUsername("admin")
+            ?? throw new InvalidOperationException("The test administrator was not found.");
+        database.AddPasskey(new TimeReport.Web.Auth.PasskeyCredential(
+            0,
+            user.Id,
+            [1, 2, 3, 4],
+            [9, 9, 9],
+            "localhost",
+            0,
+            "Internal",
+            Guid.NewGuid(),
+            "Test key",
+            false,
+            false,
+            DateTimeOffset.UtcNow.AddMinutes(-1),
+            null));
+
+        var updatedPasskeysPage = await client.GetStringAsync("/account/passkeys");
+        Assert.Contains("Test key", updatedPasskeysPage);
+        Assert.Contains("localhost", updatedPasskeysPage);
+
+        using var anonymous = factory.CreateClientWithoutRedirects();
+        var loginPage = await anonymous.GetStringAsync("/login");
+        Assert.Contains("Sign in with a passkey", loginPage);
+        var loginResponse = await PostJsonAsync(
+            anonymous,
+            "/login/passkey/options",
+            TestHtml.AntiforgeryToken(loginPage),
+            """{"username":"admin","returnUrl":"/projects"}""");
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+        var loginJson = await loginResponse.Content.ReadAsStringAsync();
+        Assert.Contains("\"allowCredentials\"", loginJson);
+        Assert.Contains("AQIDBA", loginJson);
+        Assert.Contains("\"rpId\":\"localhost\"", loginJson);
+
+        var bogusLogin = await PostJsonAsync(
+            anonymous,
+            "/login/passkey/complete",
+            TestHtml.AntiforgeryToken(loginPage),
+            """
+            {
+              "id": "AQIDBA",
+              "rawId": "AQIDBA",
+              "type": "public-key",
+              "response": {
+                "clientDataJSON": "AQID",
+                "authenticatorData": "AQID",
+                "signature": "AQID"
+              }
+            }
+            """);
+        Assert.Equal(HttpStatusCode.Unauthorized, bogusLogin.StatusCode);
+    }
+
+    [Fact]
+    public async Task PasskeysAreHiddenWhenNotConfigured()
+    {
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClientWithoutRedirects();
+        await CompleteSetupAsync(client);
+
+        using var anonymous = factory.CreateClientWithoutRedirects();
+        var loginPage = await anonymous.GetStringAsync("/login");
+        Assert.DoesNotContain("Sign in with a passkey", loginPage);
     }
 
     [Fact]
@@ -510,6 +625,20 @@ public sealed partial class WebFlowTests
     {
         values["__RequestVerificationToken"] = antiforgeryToken;
         return await client.PostAsync(url, new FormUrlEncodedContent(values));
+    }
+
+    private static async Task<HttpResponseMessage> PostJsonAsync(
+        HttpClient client,
+        string url,
+        string antiforgeryToken,
+        string json)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Add("X-CSRF-TOKEN", antiforgeryToken);
+        return await client.SendAsync(request);
     }
 
     private static void AssertRedirect(HttpResponseMessage response, string pathPrefix)

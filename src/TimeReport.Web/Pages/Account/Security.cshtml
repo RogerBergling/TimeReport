@@ -9,7 +9,7 @@
     <div>
         <p class="eyebrow">@WebText.T("Account")</p>
         <h1>@WebText.T("Security")</h1>
-        <p class="page-sub">@WebText.T("Your sign-in, MFA and recovery settings.")</p>
+        <p class="page-sub">@WebText.T("Your sign-in, passkey, MFA and recovery settings.")</p>
     </div>
     <a class="btn btn-ghost" asp-page="/Account/Settings">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-settings"></use></svg>
@@ -39,6 +39,10 @@
         <span class="stat-value ok">
             @WebText.T(Model.CurrentUser.TotpConfirmed ? "Enabled" : "Setup required")
         </span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-label">@WebText.T("Passkeys")</span>
+        <span class="stat-value @(Model.PasskeyCount > 0 ? "ok" : "violet")">@Model.PasskeyCount</span>
     </div>
     <div class="stat-card">
         <span class="stat-label">@WebText.T("Recovery codes")</span>
@@ -71,9 +75,16 @@
                         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-qr"></use></svg>
                         @WebText.T("Authenticator status")
                     </a>
+                    <a class="btn btn-ghost" asp-page="/Account/Passkeys">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-key"></use></svg>
+                        @WebText.T("Manage passkeys")
+                    </a>
                 </div>
                 <p class="hint mt-1">
                     @WebText.T("TOTP cannot be disabled from the application. If you lose your authenticator, use a recovery code or ask an administrator to reset MFA.")
+                </p>
+                <p class="hint">
+                    @WebText.T("Passkeys are optional. Add one passkey on each domain where you sign in.")
                 </p>
             </div>
         </div>
