@@ -118,7 +118,18 @@ terminate TLS and pass `X-Forwarded-Proto: https`. If it cannot send that header
 Optional passkey sign-in is enabled by listing every public origin in
 `TIMEREPORT_WEBAUTHN_ORIGINS`. With separate direct and OneGate domains, add one
 passkey per domain under **Account → Security → Manage passkeys**, or set a
-shared parent `TIMEREPORT_WEBAUTHN_RP_ID`. See
+shared parent `TIMEREPORT_WEBAUTHN_RP_ID`.
+
+```dotenv
+TIMEREPORT_ALLOWED_HOSTS=time.example.com;time.og.example.com
+TIMEREPORT_EXTERNAL_SCHEME=https
+TIMEREPORT_WEBAUTHN_ORIGINS=https://time.example.com,https://time.og.example.com
+TIMEREPORT_WEBAUTHN_RP_ID=
+TIMEREPORT_WEBAUTHN_RP_NAME=TimeReport
+```
+
+A ready-to-copy Compose override is in
+[`compose.override.example.yaml`](compose.override.example.yaml). See
 [`docs/WEB.md`](docs/WEB.md#passkeys).
 
 The image is published to

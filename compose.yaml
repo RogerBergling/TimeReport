@@ -13,7 +13,8 @@ services:
       - "${TIMEREPORT_HTTP_BIND:-127.0.0.1}:${TIMEREPORT_HTTP_PORT:-8080}:8080"
     environment:
       TIMEREPORT_DATA_DIR: /data
-      TIMEREPORT_COOKIE_SECURE: "true"
+      # Keep true for HTTPS. Use false only for local plain-HTTP development.
+      TIMEREPORT_COOKIE_SECURE: "${TIMEREPORT_COOKIE_SECURE:-true}"
       # Trust X-Forwarded-* only from your proxy. The default covers the Docker
       # bridge network; narrow this to the proxy's exact address/CIDR.
       TIMEREPORT_TRUSTED_PROXIES: "${TIMEREPORT_TRUSTED_PROXIES:-172.16.0.0/12}"
@@ -21,12 +22,18 @@ services:
       # OneGate). Leave empty to use the forwarded header.
       TIMEREPORT_EXTERNAL_SCHEME: "${TIMEREPORT_EXTERNAL_SCHEME:-}"
       # Passkey origins must include every public hostname users sign in from.
+      # Direct plus OneGate example:
+      #   https://time.example.com,https://time.og.example.com
       TIMEREPORT_WEBAUTHN_ORIGINS: "${TIMEREPORT_WEBAUTHN_ORIGINS:-}"
+      # Leave empty for one passkey per hostname. Set a shared parent such as
+      # example.com to let one passkey work on every listed subdomain.
       TIMEREPORT_WEBAUTHN_RP_ID: "${TIMEREPORT_WEBAUTHN_RP_ID:-}"
       TIMEREPORT_WEBAUTHN_RP_NAME: "${TIMEREPORT_WEBAUTHN_RP_NAME:-TimeReport}"
       TIMEREPORT_PASSKEY_MAX: "${TIMEREPORT_PASSKEY_MAX:-20}"
       TIMEREPORT_PASSKEY_REQUIRE_TOTP: "${TIMEREPORT_PASSKEY_REQUIRE_TOTP:-false}"
-      # Set this to your public hostname instead of * when possible.
+      # Set this to your public hostname(s) instead of * when possible.
+      # Separate multiple hosts with a semicolon, for example:
+      #   time.example.com;time.og.example.com
       TIMEREPORT_ALLOWED_HOSTS: "${TIMEREPORT_ALLOWED_HOSTS:-*}"
       TIMEREPORT_SESSION_MINUTES: "${TIMEREPORT_SESSION_MINUTES:-30}"
       TIMEREPORT_SESSION_ABSOLUTE_HOURS: "${TIMEREPORT_SESSION_ABSOLUTE_HOURS:-12}"

@@ -81,13 +81,14 @@ available for a restore.
    Set at least:
 
    ```dotenv
-   TIMEREPORT_ALLOWED_HOSTS=time.example.com
+   TIMEREPORT_ALLOWED_HOSTS=time.example.com;time.og.example.com
    TIMEREPORT_TRUSTED_PROXIES=172.16.0.0/12
    ```
 
-   Keep `TIMEREPORT_HTTP_BIND=127.0.0.1` when your TLS proxy runs on the same
-   host. Leave `TIMEREPORT_SETUP_TOKEN` empty to generate a one-time token in
-   the container log, or set your own strong token.
+   Use a semicolon between multiple accepted hostnames. Keep
+   `TIMEREPORT_HTTP_BIND=127.0.0.1` when your TLS proxy runs on the same host.
+   Leave `TIMEREPORT_SETUP_TOKEN` empty to generate a one-time token in the
+   container log, or set your own strong token.
 
 3. If the GHCR package is private, sign in first (or make the package public):
 
@@ -248,10 +249,52 @@ TIMEREPORT_PASSKEY_REQUIRE_TOTP=false
 - A server restart or a restart of the `timereport` container clears in-flight
   passkey challenges. The user simply starts the sign-in again.
 
+### Direct domain and OneGate example
+
+For a direct host `time.example.com` and an OneGate host
+`time.og.example.com`, put both hosts in `.env`:
+
+```dotenv
+TIMEREPORT_ALLOWED_HOSTS=time.example.com;time.og.example.com
+TIMEREPORT_TRUSTED_PROXIES=172.16.0.0/12
+TIMEREPORT_EXTERNAL_SCHEME=https
+TIMEREPORT_WEBAUTHN_ORIGINS=https://time.example.com,https://time.og.example.com
+TIMEREPORT_WEBAUTHN_RP_ID=
+TIMEREPORT_WEBAUTHN_RP_NAME=TimeReport
+TIMEREPORT_PASSKEY_MAX=20
+TIMEREPORT_PASSKEY_REQUIRE_TOTP=false
+```
+
+Use the OneGate address or CIDR as seen from inside the TimeReport container
+for `TIMEREPORT_TRUSTED_PROXIES`. If OneGate is on `192.168.x.x`, use
+`192.168.0.0/16`, not `192.168.0.0/12`.
+
+With `TIMEREPORT_WEBAUTHN_RP_ID` empty, the direct and OneGate domains use
+separate RP IDs. Sign in on each domain and add a passkey from **Account →
+Security → Manage passkeys**. Each passkey then works only on its own domain.
+
+To share one passkey across both domains, set the parent instead:
+
+```dotenv
+TIMEREPORT_WEBAUTHN_RP_ID=example.com
+```
+
+The parent form is convenient but allows any other subdomain of `example.com`
+to use the same passkey. For strict domain separation, leave it empty.
+
+The repository includes a ready-to-copy Compose override:
+
+```bash
+cp compose.override.example.yaml compose.override.yaml
+# edit the domains and proxy CIDR in compose.override.yaml
+docker compose pull
+docker compose up -d --force-recreate
+```
+
+See [`compose.override.example.yaml`](../compose.override.example.yaml).
+
 The demo guest has fixed credentials and cannot register passkeys. Create
 another demo user to test the passkey flow.
-
-## Public demo deployment
 
 The repository also publishes a disposable public demo image:
 
@@ -305,7 +348,7 @@ as production and set `TIMEREPORT_DEMO_ALLOWED_HOSTS` / the trusted proxy CIDR.
 | `TIMEREPORT_PASSKEY_MAX` | `20` | Maximum passkeys per account, 1–100. |
 | `TIMEREPORT_PASSKEY_REQUIRE_TOTP` | `false` | Require TOTP after passkey sign-in. |
 | `TIMEREPORT_TRUSTED_PROXIES` | `127.0.0.1/32,::1/128` | Comma-separated proxy IPs/CIDRs. |
-| `TIMEREPORT_ALLOWED_HOSTS` | `*` | Accepted `Host` header values. Set your domain in production. |
+| `TIMEREPORT_ALLOWED_HOSTS` | `*` | Accepted `Host` header values, semicolon-separated. Set your domain(s) in production. |
 | `TIMEREPORT_SESSION_MINUTES` | `30` | Sliding idle session lifetime, 5–1440. |
 | `TIMEREPORT_SESSION_ABSOLUTE_HOURS` | `12` | Absolute session lifetime, 1–168. |
 | `TIMEREPORT_MFA_MINUTES` | `5` | Pending MFA cookie lifetime, 1–15. |
@@ -469,11 +512,14 @@ export TIMEREPORT_DATA_DIR="$PWD/data"
 export TIMEREPORT_COOKIE_SECURE=false
 export TIMEREPORT_SETUP_TOKEN="dev-setup-token-1234567890"
 export TIMEREPORT_TRUSTED_PROXIES="127.0.0.1/32"
+# Optional, for passkeys on localhost:
+export TIMEREPORT_WEBAUTHN_ORIGINS="http://localhost:5000"
 dotnet run --project src/TimeReport.Web/TimeReport.Web.csproj
 ```
 
-Open `http://127.0.0.1:5000` (or the URL printed by Kestrel) and use the setup
-token. Never use `TIMEREPORT_COOKIE_SECURE=false` on a network-accessible host.
+Open `http://localhost:5000` (or the URL printed by Kestrel) and use the setup
+token. Use `localhost`, not `127.0.0.1`, when testing passkeys. Never use
+`TIMEREPORT_COOKIE_SECURE=false` on a network-accessible host.
 
 Build and test:
 

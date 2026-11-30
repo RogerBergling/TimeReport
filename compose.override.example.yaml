@@ -1,0 +1,41 @@
+# Optional Compose override for a TLS-terminating proxy such as OneGate.
+#
+# Copy this file next to compose.yaml:
+#   cp compose.override.example.yaml compose.override.yaml
+#
+# Adjust the domains and the proxy CIDR, then:
+#   docker compose pull
+#   docker compose up -d --force-recreate
+#
+# Docker Compose automatically merges compose.override.yaml with compose.yaml.
+services:
+  timereport:
+    environment:
+      # Both public hostnames, separated with a semicolon.
+      TIMEREPORT_ALLOWED_HOSTS: "time.example.com;time.og.example.com"
+
+      # OneGate may forward plain HTTP without X-Forwarded-Proto. Keep this
+      # empty only when the proxy does send X-Forwarded-Proto: https.
+      TIMEREPORT_EXTERNAL_SCHEME: "https"
+
+      # The proxy address or CIDR as seen from inside the TimeReport container.
+      # Use the exact OneGate address when possible. For a 192.168.x.x proxy:
+      #   "192.168.0.0/16" (not 192.168.0.0/12)
+      TIMEREPORT_TRUSTED_PROXIES: "172.16.0.0/12"
+
+      # Every origin users sign in from. Include both the direct and proxy URL,
+      # with scheme, and a port when it is not the default.
+      TIMEREPORT_WEBAUTHN_ORIGINS: "https://time.example.com,https://time.og.example.com"
+
+      # Leave empty for one passkey per hostname, so users register one on the
+      # direct domain and one through the proxy.
+      #
+      # Set a shared parent such as "example.com" to let one passkey work on
+      # every listed subdomain. Only do that when you control the parent domain.
+      TIMEREPORT_WEBAUTHN_RP_ID: ""
+      TIMEREPORT_WEBAUTHN_RP_NAME: "TimeReport"
+      TIMEREPORT_PASSKEY_MAX: "20"
+
+      # false: a passkey with user verification satisfies MFA (passwordless).
+      # true: passkey sign-in is followed by the TOTP prompt.
+      TIMEREPORT_PASSKEY_REQUIRE_TOTP: "false"
