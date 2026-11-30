@@ -32,6 +32,8 @@ if (args.Contains("--help", StringComparer.Ordinal) ||
           TIMEREPORT_SETUP_TOKEN          Optional first-run setup token.
           TIMEREPORT_SETUP_TOKEN_FILE     File containing the setup token.
           TIMEREPORT_COOKIE_SECURE        true/false (default true).
+          TIMEREPORT_EXTERNAL_SCHEME      http/https; use https when the TLS proxy
+                                          cannot send X-Forwarded-Proto.
           TIMEREPORT_TRUSTED_PROXIES      Comma-separated proxy IPs/CIDRs.
           TIMEREPORT_ALLOWED_HOSTS        Allowed Host header values.
           TIMEREPORT_SESSION_MINUTES      Idle session lifetime (default 30).
@@ -242,6 +244,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseStatusCodePagesWithReExecute("/error", "?code={0}");
 app.UseForwardedHeaders();
+app.UseMiddleware<ExternalSchemeMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseStaticFiles(new StaticFileOptions
 {

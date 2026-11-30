@@ -26,6 +26,28 @@ public sealed partial class WebFlowTests
     }
 
     [Fact]
+    public async Task ExternalHttpsSchemeAllowsSecureAntiforgeryBehindTlsProxy()
+    {
+        using var factory = new TestWebApplicationFactory(
+            environmentOverrides: new Dictionary<string, string>
+            {
+                ["TIMEREPORT_COOKIE_SECURE"] = "true",
+                ["TIMEREPORT_EXTERNAL_SCHEME"] = "https",
+            });
+        using var client = factory.CreateClientWithoutRedirects();
+
+        var response = await client.GetAsync("/setup");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.Contains("Strict-Transport-Security"));
+        Assert.Contains(
+            response.Headers.GetValues("Set-Cookie"),
+            cookie => cookie.Contains("secure", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(
+            "__RequestVerificationToken",
+            await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task DemoModeSeedsGuestDataShowsTotpAndProtectsGuestCredentials()
     {
         using var factory = new TestWebApplicationFactory(demoMode: true);

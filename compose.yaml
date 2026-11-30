@@ -17,6 +17,9 @@ services:
       # Trust X-Forwarded-* only from your proxy. The default covers the Docker
       # bridge network; narrow this to the proxy's exact address/CIDR.
       TIMEREPORT_TRUSTED_PROXIES: "${TIMEREPORT_TRUSTED_PROXIES:-172.16.0.0/12}"
+      # Set to https when the proxy cannot send X-Forwarded-Proto (for example
+      # OneGate). Leave empty to use the forwarded header.
+      TIMEREPORT_EXTERNAL_SCHEME: "${TIMEREPORT_EXTERNAL_SCHEME:-}"
       # Set this to your public hostname instead of * when possible.
       TIMEREPORT_ALLOWED_HOSTS: "${TIMEREPORT_ALLOWED_HOSTS:-*}"
       TIMEREPORT_SESSION_MINUTES: "${TIMEREPORT_SESSION_MINUTES:-30}"

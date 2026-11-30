@@ -23,7 +23,8 @@ time for a fix before publishing details.
 The web build in `src/TimeReport.Web` is a separate ASP.NET Core deployment. It
 terminates no TLS itself; put it behind a TLS reverse proxy, bind it to loopback
 or a private interface, and trust forwarded headers only from the configured
-proxy addresses.
+proxy addresses. If the proxy cannot send `X-Forwarded-Proto`, set
+`TIMEREPORT_EXTERNAL_SCHEME=https` rather than disabling secure cookies.
 
 - The deployment master key is supplied with `TIMEREPORT_MASTER_KEY_FILE` or
   `TIMEREPORT_MASTER_KEY`. Docker Compose file secrets are bind-mounted with

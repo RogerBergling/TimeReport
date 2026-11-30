@@ -35,6 +35,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Detect plaintext databases with shared file access so concurrent Windows web
   requests do not fail on a locked SQLite file.
 - Keep web integration tests date-independent.
+- Allow deployments behind TLS proxies that cannot send `X-Forwarded-Proto`
+  (such as OneGate) to set `TIMEREPORT_EXTERNAL_SCHEME=https`, avoiding the
+  antiforgery `SecurePolicy = Always` failure on plain-HTTP back-end requests.
 
 ### Security
 

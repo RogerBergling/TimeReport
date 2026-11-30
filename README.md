@@ -111,7 +111,8 @@ docker compose logs -f timereport
 
 Open `https://your-domain/setup`. The first-run token is printed once in the
 container log unless you set `TIMEREPORT_SETUP_TOKEN`. The reverse proxy must
-terminate TLS and pass `X-Forwarded-Proto: https`.
+terminate TLS and pass `X-Forwarded-Proto: https`. If it cannot send that header
+(for example OneGate), set `TIMEREPORT_EXTERNAL_SCHEME=https` instead.
 
 The image is published to
 `ghcr.io/rogerbergling/timereport-web` for `linux/amd64` and `linux/arm64`.

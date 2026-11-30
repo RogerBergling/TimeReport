@@ -129,6 +129,32 @@ Forward the original `Host` header and send `X-Forwarded-Proto: https`.
 `TIMEREPORT_TRUSTED_PROXIES` must contain the proxy address or CIDR as seen from
 inside the container, otherwise the app ignores forwarded headers.
 
+If the proxy terminates TLS but cannot send `X-Forwarded-Proto`, set
+`TIMEREPORT_EXTERNAL_SCHEME=https`. The app then treats every request as
+externally HTTPS, so secure cookies, antiforgery tokens and HSTS work. Use this
+only when the app is reachable exclusively through the TLS proxy; it does not
+replace `TIMEREPORT_TRUSTED_PROXIES`, which is still needed to see the real
+client IP for throttling and audit logs.
+
+### OneGate
+
+OneGate publishes internal web applications through its own HTTPS portal and
+may forward plain HTTP to the back end without `X-Forwarded-Proto`. If the
+header is missing or the OneGate address is not in the trusted proxy list, use
+the proxy address or CIDR as seen by the TimeReport container and force the
+external scheme:
+
+```dotenv
+TIMEREPORT_ALLOWED_HOSTS=time.example.com
+TIMEREPORT_TRUSTED_PROXIES=172.16.0.0/12
+TIMEREPORT_EXTERNAL_SCHEME=https
+```
+
+Do not set `TIMEREPORT_COOKIE_SECURE=false` for OneGate. Keep secure cookies
+and fix the scheme instead. If OneGate rewrites cookie paths, `__Host-` cookies
+can be rejected by the browser; in that case publish TimeReport on a dedicated
+virtual host without path rewriting.
+
 ### Caddy
 
 ```caddyfile
@@ -223,6 +249,7 @@ as production and set `TIMEREPORT_DEMO_ALLOWED_HOSTS` / the trusted proxy CIDR.
 | `TIMEREPORT_SETUP_TOKEN` | generated | Optional first-run setup token. |
 | `TIMEREPORT_SETUP_TOKEN_FILE` | unset | File containing the setup token. |
 | `TIMEREPORT_COOKIE_SECURE` | `true` | Set to `false` only for local HTTP development. |
+| `TIMEREPORT_EXTERNAL_SCHEME` | unset | `http` or `https`. Set `https` when the TLS proxy cannot send `X-Forwarded-Proto`. |
 | `TIMEREPORT_TRUSTED_PROXIES` | `127.0.0.1/32,::1/128` | Comma-separated proxy IPs/CIDRs. |
 | `TIMEREPORT_ALLOWED_HOSTS` | `*` | Accepted `Host` header values. Set your domain in production. |
 | `TIMEREPORT_SESSION_MINUTES` | `30` | Sliding idle session lifetime, 5–1440. |
@@ -414,9 +441,16 @@ docker run --rm -p 127.0.0.1:8080:8080 \
 - **The setup page says the token is invalid.** The generated token expires
   after 24 hours or was replaced by a restart. Restart the container with no
   users to generate a new one, or set `TIMEREPORT_SETUP_TOKEN`.
+- **`The antiforgery system has the configuration value
+  AntiforgeryOptions.Cookie.SecurePolicy = Always, but the current request is
+  not an SSL request.`** The app receives plain HTTP from the proxy. Either make
+  the proxy send `X-Forwarded-Proto: https` and add its address to
+  `TIMEREPORT_TRUSTED_PROXIES`, or set `TIMEREPORT_EXTERNAL_SCHEME=https`.
+  This is the common failure with OneGate.
 - **Login succeeds but the session is lost on every request.** The proxy is not
-  trusted, `X-Forwarded-Proto` is missing, or `TIMEREPORT_COOKIE_SECURE` is true
-  while you are testing over plain HTTP.
+  trusted, `X-Forwarded-Proto` is missing, `TIMEREPORT_EXTERNAL_SCHEME` is not
+  set, or `TIMEREPORT_COOKIE_SECURE` is true while you are testing over plain
+  HTTP.
 - **`The authentication database could not be opened`.** The master key does not
   match the existing `/data/auth.db`. Restore the original master key; do not
   delete the database to "fix" it.

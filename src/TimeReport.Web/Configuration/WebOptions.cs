@@ -22,6 +22,8 @@ public sealed class WebOptions
 
     public bool CookieSecure { get; init; } = true;
 
+    public string? ExternalScheme { get; init; }
+
     public string TrustedProxies { get; init; } = "127.0.0.1/32,::1/128";
 
     public string AllowedHosts { get; init; } = "*";
@@ -58,6 +60,7 @@ public sealed class WebOptions
             SetupToken = Get(configuration, "TIMEREPORT_SETUP_TOKEN"),
             SetupTokenFile = Get(configuration, "TIMEREPORT_SETUP_TOKEN_FILE"),
             CookieSecure = Bool(configuration, "TIMEREPORT_COOKIE_SECURE", true),
+            ExternalScheme = ExternalSchemeValue(configuration, "TIMEREPORT_EXTERNAL_SCHEME"),
             TrustedProxies = Get(configuration, "TIMEREPORT_TRUSTED_PROXIES")
                 ?? "127.0.0.1/32,::1/128",
             AllowedHosts = Get(configuration, "TIMEREPORT_ALLOWED_HOSTS") ?? "*",
@@ -104,6 +107,13 @@ public sealed class WebOptions
         {
             throw new InvalidOperationException(
                 "Set either TIMEREPORT_SETUP_TOKEN or TIMEREPORT_SETUP_TOKEN_FILE, not both.");
+        }
+
+        if (options.ExternalScheme == "http" && options.CookieSecure)
+        {
+            throw new InvalidOperationException(
+                "TIMEREPORT_EXTERNAL_SCHEME=http cannot be combined with " +
+                "TIMEREPORT_COOKIE_SECURE=true. Secure cookies require HTTPS.");
         }
 
         return options;
@@ -159,6 +169,28 @@ public sealed class WebOptions
 
     private static bool Bool(IConfiguration configuration, string key, bool fallback) =>
         bool.TryParse(Get(configuration, key), out var parsed) ? parsed : fallback;
+
+    private static string? ExternalSchemeValue(IConfiguration configuration, string key)
+    {
+        var value = Get(configuration, key);
+        if (value is null)
+        {
+            return null;
+        }
+
+        if (value.Equals("http", StringComparison.OrdinalIgnoreCase))
+        {
+            return "http";
+        }
+
+        if (value.Equals("https", StringComparison.OrdinalIgnoreCase))
+        {
+            return "https";
+        }
+
+        throw new InvalidOperationException(
+            $"{key} must be 'http' or 'https' when it is set.");
+    }
 
     private static int Int(
         IConfiguration configuration,

@@ -10,10 +10,14 @@ namespace TimeReport.Web.Tests;
 public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
 {
     private readonly Dictionary<string, string?> _previousEnvironment = new(StringComparer.Ordinal);
+    private readonly IReadOnlyDictionary<string, string>? _environmentOverrides;
 
-    public TestWebApplicationFactory(bool demoMode = false)
+    public TestWebApplicationFactory(
+        bool demoMode = false,
+        IReadOnlyDictionary<string, string>? environmentOverrides = null)
     {
         DemoMode = demoMode;
+        _environmentOverrides = environmentOverrides;
         DataDirectory = Path.Combine(
             Path.GetTempPath(),
             "timereport-web-tests",
@@ -30,6 +34,12 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
         SetEnvironment("TIMEREPORT_TRUSTED_PROXIES", "127.0.0.1/32");
         SetEnvironment("TIMEREPORT_DEMO_MODE", demoMode ? "true" : "false");
         SetEnvironment("TIMEREPORT_DEMO_RESET_HOURS", "2");
+
+        foreach (var (key, value) in environmentOverrides ??
+                 new Dictionary<string, string>())
+        {
+            SetEnvironment(key, value);
+        }
     }
 
     public bool DemoMode { get; }
@@ -49,7 +59,7 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
 
     private void SetEnvironment(string key, string value)
     {
-        _previousEnvironment[key] = Environment.GetEnvironmentVariable(key);
+        _previousEnvironment.TryAdd(key, Environment.GetEnvironmentVariable(key));
         Environment.SetEnvironmentVariable(key, value);
     }
 
@@ -58,7 +68,7 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
         builder.UseEnvironment(Environments.Development);
         builder.ConfigureAppConfiguration((_, configuration) =>
         {
-            configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            var values = new Dictionary<string, string?>
             {
                 ["TIMEREPORT_DATA_DIR"] = DataDirectory,
                 ["TIMEREPORT_MASTER_KEY"] = MasterKey,
@@ -69,7 +79,15 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
                 ["TIMEREPORT_DEMO_RESET_HOURS"] = "2",
                 ["Logging:LogLevel:Default"] = "Warning",
                 ["Logging:LogLevel:Microsoft.AspNetCore"] = "Warning",
-            });
+            };
+
+            foreach (var (key, value) in _environmentOverrides ??
+                     new Dictionary<string, string>())
+            {
+                values[key] = value;
+            }
+
+            configuration.AddInMemoryCollection(values);
         });
     }
 
