@@ -794,6 +794,46 @@ public sealed class AuthDatabase
             command => command.Parameters.AddWithValue("$hash", tokenHash));
     }
 
+    public void RecordAuthFailure(string scope, string subject, DateTimeOffset at)
+    {
+        using var connection = OpenConnection();
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = """
+                INSERT INTO auth_failures (scope, subject, at)
+                VALUES ($scope, $subject, $at)
+                """;
+            command.Parameters.AddWithValue("$scope", scope);
+            command.Parameters.AddWithValue("$subject", subject);
+            command.Parameters.AddWithValue("$at", FormatDate(at));
+            command.ExecuteNonQuery();
+        }
+
+        using (var prune = connection.CreateCommand())
+        {
+            prune.CommandText = """
+                DELETE FROM auth_failures WHERE id <= (
+                    SELECT id FROM auth_failures ORDER BY id DESC LIMIT 1 OFFSET 9999
+                )
+                """;
+            prune.ExecuteNonQuery();
+        }
+    }
+
+    public int CountAuthFailures(string scope, string subject, DateTimeOffset since)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT COUNT(*) FROM auth_failures
+            WHERE scope = $scope AND subject = $subject AND at >= $since
+            """;
+        command.Parameters.AddWithValue("$scope", scope);
+        command.Parameters.AddWithValue("$subject", subject);
+        command.Parameters.AddWithValue("$since", FormatDate(since));
+        return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
     public void Audit(string? actor, string action, string? detail, string? ipAddress)
     {
         using var connection = OpenConnection();
@@ -957,6 +997,18 @@ public sealed class AuthDatabase
         )
         """,
         "CREATE INDEX IF NOT EXISTS idx_pending_mfa_user ON pending_mfa(user_id)",
+        """
+        CREATE TABLE IF NOT EXISTS auth_failures (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            scope TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS idx_auth_failures_lookup
+        ON auth_failures(scope, subject, at)
+        """,
         """
         CREATE TABLE IF NOT EXISTS auth_audit (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

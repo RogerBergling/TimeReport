@@ -130,8 +130,39 @@ public sealed partial class AuthService
         return new PasswordLoginResult(PasswordLoginStatus.Success, user);
     }
 
-    public string CreatePendingMfa(AuthUser user)
+    public bool IsMfaThrottled(AuthUser user, string? ipAddress)
     {
+        var window = TimeSpan.FromMinutes(_options.LoginWindowMinutes);
+        var since = _timeProvider.GetUtcNow() - window;
+        if (_database.CountAuthFailures("mfa:user", user.Id, since) >= _options.MaxMfaAttempts)
+        {
+            return true;
+        }
+
+        var subject = string.IsNullOrWhiteSpace(ipAddress) ? "unknown" : ipAddress;
+        return _database.CountAuthFailures("mfa:ip", subject, since) >=
+               _options.MaxLoginAttemptsPerIp;
+    }
+
+    private void RecordMfaThrottleFailure(AuthUser user, string? ipAddress)
+    {
+        var at = _timeProvider.GetUtcNow();
+        _database.RecordAuthFailure("mfa:user", user.Id, at);
+        _database.RecordAuthFailure(
+            "mfa:ip",
+            string.IsNullOrWhiteSpace(ipAddress) ? "unknown" : ipAddress,
+            at);
+    }
+
+    public string CreatePendingMfa(AuthUser user, string? ipAddress = null)
+    {
+        if (IsMfaThrottled(user, ipAddress))
+        {
+            Audit(user.Username, "mfa.throttled", "pending MFA creation blocked", ipAddress);
+            throw new AuthException(
+                WebText.T("Too many incorrect codes. Wait a few minutes and try again."));
+        }
+
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
             .Replace('+', '-')
             .Replace('/', '_')
@@ -169,6 +200,7 @@ public sealed partial class AuthService
     {
         if (!user.TotpConfirmed || string.IsNullOrWhiteSpace(user.TotpSecret))
         {
+            RecordMfaThrottleFailure(user, ipAddress);
             return false;
         }
 
@@ -180,12 +212,14 @@ public sealed partial class AuthService
         }
         catch (CryptographicException)
         {
+            RecordMfaThrottleFailure(user, ipAddress);
             Audit(user.Username, "mfa.error", "TOTP secret could not be decrypted", ipAddress);
             return false;
         }
 
         if (!result.Success || !_database.TryAdvanceTotpStep(user.Id, result.Step))
         {
+            RecordMfaThrottleFailure(user, ipAddress);
             Audit(user.Username, "mfa.failed", "invalid or replayed code", ipAddress);
             return false;
         }
@@ -198,6 +232,7 @@ public sealed partial class AuthService
     {
         if (!RecoveryCodeService.IsWellFormed(code))
         {
+            RecordMfaThrottleFailure(user, ipAddress);
             Audit(user.Username, "recovery.failed", "malformed code", ipAddress);
             return false;
         }
@@ -205,6 +240,7 @@ public sealed partial class AuthService
         var hash = _recoveryCodes.Hash(code!);
         if (!_database.ConsumeRecoveryCode(user.Id, hash))
         {
+            RecordMfaThrottleFailure(user, ipAddress);
             Audit(user.Username, "recovery.failed", "unknown or used code", ipAddress);
             return false;
         }

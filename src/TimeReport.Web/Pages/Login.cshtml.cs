@@ -74,7 +74,18 @@ public sealed class LoginModel : AppPageModel
 
         if (result.User.TotpConfirmed)
         {
-            var token = _auth.CreatePendingMfa(result.User);
+            string token;
+            try
+            {
+                token = _auth.CreatePendingMfa(result.User, ClientIp);
+            }
+            catch (AuthException)
+            {
+                ErrorMessage = WebText.T("Too many incorrect codes. Wait a few minutes and try again.");
+                Password = null;
+                return Page();
+            }
+
             _cookies.SetMfaCookie(HttpContext, token);
             return RedirectToPage("/LoginMfa", new { returnUrl = SafeReturnUrl(ReturnUrl) });
         }

@@ -56,6 +56,16 @@ public sealed class LoginRecoveryModel : AppPageModel
             return RedirectToPage("/Login");
         }
 
+        if (_auth.IsMfaThrottled(PendingUser, ClientIp))
+        {
+            _auth.ClearPendingMfa(pending.Value.Pending);
+            _cookies.DeleteMfaCookie(HttpContext);
+            _auth.Audit(PendingUser.Username, "mfa.throttled", "pending MFA already blocked", ClientIp);
+            ErrorMessage = WebText.T("Too many incorrect codes. Wait a few minutes and try again.");
+            PendingUser = null;
+            return Page();
+        }
+
         if (!_auth.VerifyRecoveryCode(PendingUser, Code, ClientIp))
         {
             var attempts = _auth.RecordMfaFailure(pending.Value.Pending);

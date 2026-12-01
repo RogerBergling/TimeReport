@@ -518,6 +518,86 @@ public sealed partial class WebFlowTests
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/admin/users")).StatusCode);
     }
 
+    [Fact]
+    public async Task MfaFailuresBlockNewPasswordLoginsAcrossSessions()
+    {
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClientWithoutRedirects();
+        await CompleteSetupAsync(client);
+        await LogoutAsync(client);
+
+        for (var attempt = 0; attempt < 5; attempt += 1)
+        {
+            var loginPage = await client.GetStringAsync("/login");
+            var login = await PostFormAsync(
+                client,
+                "/login",
+                TestHtml.AntiforgeryToken(loginPage),
+                new()
+                {
+                    ["Username"] = "admin",
+                    ["Password"] = AdminPassword,
+                });
+            AssertRedirect(login, "/login/mfa");
+
+            var mfaPage = await client.GetStringAsync("/login/mfa");
+            var wrongMfa = await PostFormAsync(
+                client,
+                "/login/mfa",
+                TestHtml.AntiforgeryToken(mfaPage),
+                new() { ["Code"] = "not-a-code" });
+            Assert.Equal(HttpStatusCode.OK, wrongMfa.StatusCode);
+        }
+
+        var blockedPage = await client.GetStringAsync("/login");
+        var blocked = await PostFormAsync(
+            client,
+            "/login",
+            TestHtml.AntiforgeryToken(blockedPage),
+            new()
+            {
+                ["Username"] = "admin",
+                ["Password"] = AdminPassword,
+            });
+        Assert.Equal(HttpStatusCode.OK, blocked.StatusCode);
+        Assert.Contains(
+            "Too many incorrect codes",
+            await blocked.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task RecoveryAndIpFailuresUseThePersistentMfaThrottle()
+    {
+        using var factory = new TestWebApplicationFactory(
+            environmentOverrides: new Dictionary<string, string>
+            {
+                ["TIMEREPORT_MAX_MFA_ATTEMPTS"] = "20",
+                ["TIMEREPORT_MAX_LOGIN_ATTEMPTS_PER_IP"] = "3",
+            });
+        using var client = factory.CreateClientWithoutRedirects();
+        await CompleteSetupAsync(client);
+
+        using var scope = factory.Services.CreateScope();
+        var auth = scope.ServiceProvider.GetRequiredService<TimeReport.Web.Auth.AuthService>();
+        var user = auth.GetUserByUsername("admin")
+            ?? throw new InvalidOperationException("The test administrator was not found.");
+
+        for (var attempt = 0; attempt < 3; attempt += 1)
+        {
+            Assert.False(auth.VerifyRecoveryCode(user, "bad-code", "198.51.100.20"));
+        }
+
+        Assert.True(auth.IsMfaThrottled(user, "198.51.100.20"));
+        Assert.False(auth.IsMfaThrottled(user, "198.51.100.21"));
+
+        for (var attempt = 0; attempt < 20; attempt += 1)
+        {
+            Assert.False(auth.VerifyMfa(user, "not-a-code", "198.51.100.21"));
+        }
+
+        Assert.True(auth.IsMfaThrottled(user, "198.51.100.21"));
+    }
+
     private static async Task<(string Secret, IReadOnlyList<string> RecoveryCodes)> CompleteSetupAsync(
         HttpClient client)
     {

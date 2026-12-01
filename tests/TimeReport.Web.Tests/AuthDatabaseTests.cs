@@ -108,6 +108,27 @@ public sealed class AuthDatabaseTests : IDisposable
     }
 
     [Fact]
+    public void PersistentAuthFailuresAreCountedWithinTheWindow()
+    {
+        var user = NewUser("erin");
+        _database.CreateUser(user);
+        var now = DateTimeOffset.UtcNow;
+
+        _database.RecordAuthFailure("mfa:user", user.Id, now.AddMinutes(-10));
+        _database.RecordAuthFailure("mfa:user", user.Id, now.AddMinutes(-1));
+
+        Assert.Equal(
+            2,
+            _database.CountAuthFailures("mfa:user", user.Id, now.AddMinutes(-15)));
+        Assert.Equal(
+            1,
+            _database.CountAuthFailures("mfa:user", user.Id, now.AddMinutes(-5)));
+        Assert.Equal(
+            0,
+            _database.CountAuthFailures("mfa:ip", "198.51.100.10", now.AddMinutes(-15)));
+    }
+
+    [Fact]
     public void ProtectsLastActiveAdmin()
     {
         var admin = NewUser("admin", isAdmin: true);

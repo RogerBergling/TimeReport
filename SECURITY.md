@@ -55,7 +55,9 @@ proxy addresses. If the proxy cannot send `X-Forwarded-Proto`, set
   Security Policy, `X-Content-Type-Options`, `X-Frame-Options`,
   `Referrer-Policy`, `Permissions-Policy`, COOP/CORP and HSTS on HTTPS.
 - Password, MFA, recovery-code, re-authentication and setup attempts are
-  rate-limited. Authentication and account changes are written to an encrypted
+  rate-limited. Wrong MFA and recovery-code attempts are persisted in the
+  encrypted auth database and block new pending-MFA logins across sessions and
+  restarts. Authentication and account changes are written to an encrypted
   audit log without passwords, codes or secrets.
 - The image runs as a non-root user. The example compose file uses a read-only
   root filesystem, a private `/tmp`, `no-new-privileges`, all capabilities

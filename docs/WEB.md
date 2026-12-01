@@ -39,7 +39,7 @@ Browser
   │  HTTPS (your reverse proxy terminates TLS)
   ▼
 TimeReport.Web (ASP.NET Core, 127.0.0.1:8080)
-  ├── AuthDatabase        /data/auth.db       users, MFA, audit, pending MFA
+  ├── AuthDatabase        /data/auth.db       users, MFA, audit, pending MFA, throttles
   ├── UserDataStore       /data/users/<id>/timereport.db
   │     └── TimeReportService / SQLCipher
   ├── ExcelExportService  in-memory download
@@ -355,7 +355,7 @@ as production and set `TIMEREPORT_DEMO_ALLOWED_HOSTS` / the trusted proxy CIDR.
 | `TIMEREPORT_LOGIN_WINDOW_MINUTES` | `15` | Login throttle window. |
 | `TIMEREPORT_MAX_LOGIN_ATTEMPTS_PER_IP` | `20` | Failed attempts per IP per window. |
 | `TIMEREPORT_MAX_LOGIN_ATTEMPTS_PER_USER` | `8` | Failed attempts per user key per window. |
-| `TIMEREPORT_MAX_MFA_ATTEMPTS` | `5` | Wrong TOTP/recovery attempts per pending login. |
+| `TIMEREPORT_MAX_MFA_ATTEMPTS` | `5` | Wrong TOTP/recovery attempts per pending login and per-user window. Per-IP MFA failures use `TIMEREPORT_MAX_LOGIN_ATTEMPTS_PER_IP`. |
 | `TIMEREPORT_MAX_SETUP_ATTEMPTS` | `10` | Setup-token attempts per IP. |
 | `TIMEREPORT_ISSUER` | `TimeReport` | Issuer label in the authenticator QR code. |
 | `TIMEREPORT_DEMO_MODE` | `false` | Throw-away guest demo. Never enable in production. |
@@ -433,7 +433,10 @@ between replicas is not supported.
   third-party requests), `X-Content-Type-Options`, `X-Frame-Options`,
   `Referrer-Policy`, `Permissions-Policy`, COOP/CORP and HSTS on HTTPS.
 - **Rate limiting:** in-memory per-IP and per-user sliding windows for password,
-  MFA, recovery-code, passkey, re-authentication and setup attempts.
+  passkey, re-authentication and setup attempts. Wrong MFA and recovery-code
+  attempts are also persisted in the encrypted auth database as per-user and
+  per-IP windows, so they block new pending-MFA logins across sessions and
+  restarts.
 - **Audit:** login, MFA, recovery, setup, password, account and role changes are
   written to the encrypted auth database. Passwords, TOTP codes, recovery codes
   and secrets are never logged.
