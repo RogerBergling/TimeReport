@@ -1,3 +1,5 @@
+> **Live demos and hosted apps:** <https://blog.bergling.net/apps/>
+
 # TimeReport
 
 **Project facts (2026-11-25):** version **2.6.1** · C#/.NET 10, Avalonia desktop + ASP.NET web · 261 tests · MIT licensed.
