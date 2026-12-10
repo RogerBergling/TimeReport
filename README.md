@@ -1,6 +1,6 @@
-> **Live demos and hosted apps:** <https://blog.bergling.net/apps/>
-
 # TimeReport
+
+> **Live demos and hosted apps:** <https://blog.bergling.net/apps/>
 
 **Project facts (2026-11-25):** version **2.6.1** · C#/.NET 10, Avalonia desktop + ASP.NET web · 261 tests · MIT licensed.
 
@@ -15,6 +15,20 @@ not require Python or a separate .NET installation.
 > **Want the web app?** Run the container with Docker Compose, terminate TLS in your
 > reverse proxy, and create accounts with mandatory TOTP. See
 > [`docs/WEB.md`](docs/WEB.md) for the full deployment and security guide.
+
+<img src="docs/timereport.svg" alt="TimeReport icon" width="96" height="96">
+
+[![blog.bergling.net](https://img.shields.io/badge/blog-blog.bergling.net-21759b?logo=wordpress&logoColor=white)](https://blog.bergling.net)
+
+## Desktop screenshots
+
+![TimeReport main window](docs/screenshots/main-window.png)
+
+*Main window with a demo week, overtime, build number and live date/time.*
+
+![TimeReport totals view](docs/screenshots/totals.png)
+
+*Totals view with daily rows, X-Pause and overtime.*
 
 ## The easy way to get up and running
 
@@ -145,16 +159,6 @@ A disposable public demo image is published as
 plus TOTP shown on the login page, and a tmpfs database that resets every two
 hours. See [`compose.demo.yaml`](compose.demo.yaml) and the demo section of
 [`docs/WEB.md`](docs/WEB.md). Never put real data in the demo image.
-
-## Desktop screenshots
-
-![TimeReport main window](docs/screenshots/main-window.png)
-
-*Main window with a demo week, overtime, build number and live date/time.*
-
-![TimeReport totals view](docs/screenshots/totals.png)
-
-*Totals view with daily rows, X-Pause and overtime.*
 
 ## Desktop features
 
