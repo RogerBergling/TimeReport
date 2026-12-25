@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 ARG DOTNET_SDK_VERSION=10.0.404
-ARG DOTNET_RUNTIME_VERSION=10.0.15
+ARG DOTNET_RUNTIME_VERSION=10.0.16
 
 FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_SDK_VERSION}-noble AS build
 
@@ -28,7 +28,7 @@ RUN dotnet publish src/TimeReport.Web/TimeReport.Web.csproj \
       -p:BuildNumber="${BUILD_NUMBER}" \
       -p:BuildCommit="${BUILD_COMMIT}"
 
-FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_RUNTIME_VERSION}-noble AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_RUNTIME_VERSION}-resolute AS runtime
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG DEMO_MODE=false
@@ -38,6 +38,7 @@ RUN apt-get update \
       ca-certificates \
       curl \
       tzdata \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --gid 10001 timereport \
  && useradd --uid 10001 --gid 10001 --home-dir /data --no-create-home \
