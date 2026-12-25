@@ -162,6 +162,7 @@ jobs:
         with:
           image-ref: ${{ github.event_name == 'pull_request' && format('{0}:pr-{1}', matrix.image, github.event.number) || format('{0}@{1}', matrix.image, steps.build.outputs.digest) }}
           format: table
+          scanners: vuln
           vuln-type: os,library
           severity: HIGH,CRITICAL
           ignore-unfixed: true
